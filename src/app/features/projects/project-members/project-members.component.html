@@ -1,0 +1,76 @@
+@if (project(); as proj) {
+  <div class="members-manage-page">
+    <section class="card summary-banner">
+      <div class="banner-left">
+        <span class="key-pill" [style.background-color]="proj.color">{{ proj.code }}</span>
+        <div>
+          <h2>Proje Üyeleri — {{ proj.name }}</h2>
+          <p>
+            Yalnızca <strong>{{ store.activeWorkspace().name }}</strong> çalışma alanının üyeleri bu projeye eklenebilir.
+          </p>
+        </div>
+      </div>
+
+      @if (permissions.canManageProjectMembers(proj.id)) {
+        <div class="save-area">
+          @if (savedNotice()) {
+            <span class="saved-badge">Kaydedildi</span>
+          }
+          <button type="button" class="btn btn-primary" (click)="saveChanges()">
+            <lucide-icon [img]="saveIcon" [size]="15"></lucide-icon>
+            <span>Üyelikleri Kaydet</span>
+          </button>
+        </div>
+      }
+    </section>
+
+    <section class="card picker-card">
+      <div class="picker-header">
+        <div>
+          <h3>Workspace Üyelerinden Seç ({{ selectionMap().size }} seçili)</h3>
+          <span class="sub">Her kullanıcıya bu proje için ayrı bir rol atayabilirsiniz.</span>
+        </div>
+      </div>
+
+      <div class="user-grid">
+        @for (wm of store.workspaceUsers(); track wm.user.id) {
+          @let assignedRole = selectionMap().get(wm.user.id);
+          <div
+            class="user-card"
+            [class.selected]="!!assignedRole"
+            (click)="toggleUser(wm.user.id)"
+          >
+            <div class="user-top">
+              <span class="avatar" [style.background-color]="wm.user.avatarColor ?? '#4f46e5'">
+                {{ wm.user.avatarInitials }}
+              </span>
+              <div class="user-info">
+                <strong>{{ wm.user.fullName }}</strong>
+                <span>{{ wm.user.title }}</span>
+              </div>
+              @if (assignedRole) {
+                <span class="check-dot"><lucide-icon [img]="checkIcon" [size]="12"></lucide-icon></span>
+              }
+            </div>
+
+            @if (assignedRole) {
+              <select
+                class="role-select"
+                [value]="assignedRole"
+                [disabled]="!permissions.canManageProjectMembers(proj.id)"
+                (click)="$event.stopPropagation()"
+                (change)="setRole(wm.user.id, $event)"
+              >
+                @for (r of projectRoles; track r) {
+                  <option [value]="r">{{ roleLabels[r] }}</option>
+                }
+              </select>
+            } @else {
+              <span class="hint">Projeye dahil değil</span>
+            }
+          </div>
+        }
+      </div>
+    </section>
+  </div>
+}

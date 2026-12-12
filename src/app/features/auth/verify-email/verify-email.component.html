@@ -1,0 +1,46 @@
+<div class="card auth-card">
+  <div class="auth-brand">
+    <span class="brand-mark">
+      <lucide-icon [img]="mailIcon" [size]="20"></lucide-icon>
+    </span>
+    <div>
+      <h1>E-posta Doğrulama</h1>
+      <p>Hesabınızı aktifleştirmek için doğrulama kodunu onaylayın.</p>
+    </div>
+  </div>
+
+  @if (verified()) {
+    <div class="success-box">
+      <lucide-icon [img]="checkIcon" [size]="20"></lucide-icon>
+      <div>
+        <strong>E-posta adresiniz doğrulandı</strong>
+        <p>Hesabınız artık aktif. Giriş yaparak çalışma alanlarına erişebilirsiniz.</p>
+      </div>
+    </div>
+    <a class="btn btn-primary full" routerLink="/login">Giriş Yap</a>
+  } @else {
+    <form class="auth-form" [formGroup]="form" (ngSubmit)="verify()">
+      <div class="form-field">
+        <label for="token">Doğrulama Token'ı</label>
+        <input
+          id="token"
+          type="text"
+          formControlName="token"
+          placeholder="Bağlantıdan gelen tek kullanımlık token"
+        />
+      </div>
+      <button type="submit" class="btn btn-primary full">Doğrulamayı Tamamla</button>
+    </form>
+
+    @if (resent()) {
+      <p class="info-note">Yeni doğrulama bağlantısı talep edildi (genel yanıt).</p>
+    }
+
+    <div class="footer-links">
+      <button type="button" class="link-btn" (click)="resent.set(true)">
+        Doğrulama e-postasını yeniden gönder
+      </button>
+      <a class="text-link" routerLink="/login">Giriş ekranına dön</a>
+    </div>
+  }
+</div>

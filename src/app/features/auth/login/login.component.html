@@ -1,0 +1,49 @@
+<div class="card login-card">
+  <div class="login-brand">
+    <span class="brand-mark">
+      <lucide-icon [img]="brandIcon" [size]="20" [strokeWidth]="2.2"></lucide-icon>
+    </span>
+    <div>
+      <h1>TaskFlow</h1>
+      <p>Multi-Tenant Proje ve Görev Yönetimi</p>
+    </div>
+  </div>
+
+  <form class="login-form" [formGroup]="form" (ngSubmit)="onSubmit()">
+    <div class="form-field">
+      <label for="email">E-posta</label>
+      <input id="email" type="email" formControlName="email" placeholder="ad@taskflow.dev" />
+    </div>
+
+    <div class="form-field">
+      <label for="password">Şifre</label>
+      <input id="password" type="password" formControlName="password" placeholder="••••••••" />
+    </div>
+
+    <button type="submit" class="btn btn-primary submit-btn">
+      <span>Giriş Yap</span>
+      <lucide-icon [img]="arrowIcon" [size]="15"></lucide-icon>
+    </button>
+
+    <div class="auth-links-row">
+      <a routerLink="/register">Hesap Oluştur</a>
+      <a routerLink="/forgot-password">Şifremi Unuttum</a>
+      <a routerLink="/invitations/accept">Davet Kodu</a>
+    </div>
+  </form>
+
+  <div class="demo-section">
+    <span class="demo-title">Hızlı Demo Hesapları (Tek Hesap, Çoklu Workspace)</span>
+    <div class="demo-users">
+      @for (item of demoAccounts; track item.id) {
+        <button type="button" class="demo-user-btn" (click)="quickLogin(item.id)">
+          <span class="avatar" [style.background-color]="item.color">{{ item.initials }}</span>
+          <span class="demo-meta">
+            <strong>{{ item.name }}</strong>
+            <small>{{ item.summary }}</small>
+          </span>
+        </button>
+      }
+    </div>
+  </div>
+</div>

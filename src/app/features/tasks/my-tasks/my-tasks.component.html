@@ -1,0 +1,82 @@
+<div class="my-tasks-page">
+  <div class="toolbar">
+    <div class="tabs">
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="filter() === 'ACTIVE'"
+        (click)="filter.set('ACTIVE')"
+      >
+        Aktif ({{ activeCount() }})
+      </button>
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="filter() === 'IN_REVIEW'"
+        (click)="filter.set('IN_REVIEW')"
+      >
+        İncelemede ({{ reviewCount() }})
+      </button>
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="filter() === 'DONE'"
+        (click)="filter.set('DONE')"
+      >
+        Tamamlananlar ({{ doneCount() }})
+      </button>
+    </div>
+
+    <a
+      class="btn btn-secondary"
+      [routerLink]="['/workspaces', wsId(), 'projects', projectId(), 'board']"
+    >
+      <span>Görev Panosu</span>
+    </a>
+  </div>
+
+  <div class="card list-card">
+    @for (task of filteredTasks(); track task.id) {
+      @let proj = store.getProjectById(task.projectId);
+      <a
+        class="task-row"
+        [routerLink]="['/workspaces', wsId(), 'projects', task.projectId, 'tasks', task.id]"
+      >
+        <div class="task-left">
+          <div class="meta-line">
+            <span class="code">{{ task.taskKey }}</span>
+            <span class="proj-tag" [style.background-color]="proj?.color ?? '#4f46e5'">
+              {{ proj?.code }}
+            </span>
+            <span class="badge" [class]="getStatusClass(task.status)">
+              {{ statusLabels[task.status] }}
+            </span>
+            <span class="priority-pill" [class]="'priority-' + task.priority.toLowerCase()">
+              {{ priorityLabels[task.priority] }}
+            </span>
+          </div>
+          <h3>{{ task.title }}</h3>
+          @if (task.sourceBranch) {
+            <span class="branch-chip">
+              <lucide-icon [img]="branchIcon" [size]="11"></lucide-icon>
+              {{ task.sourceBranch }}
+            </span>
+          }
+        </div>
+
+        <div class="task-right">
+          <span class="due">Teslim: {{ formatDate(task.dueDate) }}</span>
+          <span class="open-link">
+            <span>Detay</span>
+            <lucide-icon [img]="arrowIcon" [size]="13"></lucide-icon>
+          </span>
+        </div>
+      </a>
+    } @empty {
+      <div class="empty">
+        <lucide-icon [img]="checkIcon" [size]="26"></lucide-icon>
+        <p>Bu kategoride görevin bulunmuyor.</p>
+      </div>
+    }
+  </div>
+</div>

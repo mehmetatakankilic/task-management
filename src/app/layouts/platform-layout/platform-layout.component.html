@@ -1,0 +1,14 @@
+<div class="app-shell" [class.sidebar-collapsed]="layout.sidebarCollapsed()">
+  <app-sidebar scope="platform" />
+  @if (layout.mobileSidebarOpen()) {
+    <div class="mobile-backdrop" (click)="layout.closeMobileSidebar()" aria-hidden="true"></div>
+  }
+  <div class="app-main">
+    <app-navbar />
+    <main class="app-content">
+      <div class="content-container">
+        <router-outlet />
+      </div>
+    </main>
+  </div>
+</div>

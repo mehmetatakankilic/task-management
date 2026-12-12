@@ -1,0 +1,29 @@
+@if (totalPages() > 1) {
+  <nav class="pagination" aria-label="Sayfalama">
+    <span class="summary">
+      Toplam <strong>{{ totalElements() }}</strong> kayıt · Sayfa {{ page() + 1 }} / {{ totalPages() }}
+    </span>
+    <div class="controls">
+      <button
+        type="button"
+        class="btn btn-secondary sm"
+        [disabled]="page() <= 0"
+        (click)="goTo(page() - 1)"
+        aria-label="Önceki sayfa"
+      >
+        <lucide-icon [img]="prevIcon" [size]="14"></lucide-icon>
+        <span>Önceki</span>
+      </button>
+      <button
+        type="button"
+        class="btn btn-secondary sm"
+        [disabled]="page() + 1 >= totalPages()"
+        (click)="goTo(page() + 1)"
+        aria-label="Sonraki sayfa"
+      >
+        <span>Sonraki</span>
+        <lucide-icon [img]="nextIcon" [size]="14"></lucide-icon>
+      </button>
+    </div>
+  </nav>
+}

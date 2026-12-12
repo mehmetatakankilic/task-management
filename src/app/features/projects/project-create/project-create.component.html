@@ -1,0 +1,101 @@
+<div class="create-page">
+  <a class="back-link" [routerLink]="['/workspaces', wsId(), 'projects']">
+    <lucide-icon [img]="backIcon" [size]="15"></lucide-icon>
+    <span>Projelere Dön</span>
+  </a>
+
+  <form class="create-layout" [formGroup]="form" (ngSubmit)="submit()">
+    <section class="card form-card">
+      <div class="section-header">
+        <h2>Yeni Proje Oluştur</h2>
+        <p>Aktif Workspace ({{ store.activeWorkspace().name }}) içinde yeni proje oluşturun.</p>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-field span-2">
+          <label for="name">Proje Adı *</label>
+          <input id="name" type="text" formControlName="name" placeholder="Ör: ClimateTogether" />
+        </div>
+        <div class="form-field">
+          <label for="code">Proje Kodu *</label>
+          <input id="code" type="text" formControlName="code" placeholder="Ör: CT" maxlength="16" />
+        </div>
+        <div class="form-field span-3">
+          <label for="description">Açıklama *</label>
+          <textarea id="description" rows="3" formControlName="description"></textarea>
+        </div>
+        <div class="form-field">
+          <label for="startDate">Başlangıç</label>
+          <input id="startDate" type="date" formControlName="startDate" />
+        </div>
+        <div class="form-field">
+          <label for="endDate">Bitiş</label>
+          <input id="endDate" type="date" formControlName="endDate" />
+        </div>
+        <div class="form-field">
+          <label for="defaultTargetBranch">Hedef Branch</label>
+          <input id="defaultTargetBranch" type="text" formControlName="defaultTargetBranch" placeholder="main" />
+        </div>
+        <div class="form-field span-2">
+          <label for="repositoryUrl">Repository URL</label>
+          <input id="repositoryUrl" type="url" formControlName="repositoryUrl" placeholder="https://gitlab.com/..." />
+        </div>
+        <div class="form-field">
+          <label>Renk</label>
+          <div class="color-picker">
+            @for (c of colors; track c) {
+              <button
+                type="button"
+                class="swatch"
+                [style.background-color]="c"
+                [class.selected]="form.controls.color.value === c"
+                (click)="form.controls.color.setValue(c)"
+              ></button>
+            }
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card members-card">
+      <div class="section-header">
+        <h3>Proje Üyeleri ({{ selectedMembers().size }} seçili)</h3>
+        <p>Yalnızca bu Workspace'in üyeleri projeye dahil edilebilir.</p>
+      </div>
+
+      <div class="member-list">
+        @for (wm of store.workspaceUsers(); track wm.user.id) {
+          @let pRole = selectedMembers().get(wm.user.id);
+          <div class="member-row" [class.selected]="!!pRole" (click)="toggle(wm.user.id)">
+            <span class="avatar" [style.background-color]="wm.user.avatarColor ?? '#4f46e5'">
+              {{ wm.user.avatarInitials }}
+            </span>
+            <div class="info">
+              <strong>{{ wm.user.fullName }}</strong>
+              <span>{{ wm.user.title }}</span>
+            </div>
+            @if (pRole) {
+              <select
+                class="role-sel"
+                [value]="pRole"
+                (click)="$event.stopPropagation()"
+                (change)="setRole(wm.user.id, $event)"
+              >
+                @for (r of projectRoles; track r) {
+                  <option [value]="r">{{ roleLabels[r] }}</option>
+                }
+              </select>
+            } @else {
+              <span class="add-hint">+ Ekle</span>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="submit-bar">
+        <a class="btn btn-secondary" [routerLink]="['/workspaces', wsId(), 'projects']">Vazgeç</a>
+        <button type="submit" class="btn btn-primary">Projeyi Oluştur</button>
+      </div>
+    </section>
+  </form>
+</div>

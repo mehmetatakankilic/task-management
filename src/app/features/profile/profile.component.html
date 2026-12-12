@@ -1,0 +1,58 @@
+<div class="profile-page">
+  <section class="card profile-card">
+    <div class="head">
+      <span class="avatar-lg" [style.background-color]="user().avatarColor ?? '#4f46e5'">
+        {{ user().avatarInitials }}
+      </span>
+      <div>
+        <h2>{{ user().fullName }}</h2>
+        <p>{{ user().email }} · {{ statusLabels[user().status] }}</p>
+      </div>
+      @if (saved()) {
+        <span class="saved-pill">
+          <lucide-icon [img]="checkIcon" [size]="13"></lucide-icon>
+          Kaydedildi
+        </span>
+      }
+    </div>
+
+    <form class="profile-form" [formGroup]="form" (ngSubmit)="save()">
+      <div class="form-field">
+        <label for="p-name">Ad Soyad</label>
+        <input id="p-name" type="text" formControlName="fullName" />
+      </div>
+
+      <div class="form-field">
+        <label>E-posta Adresi (Salt Okunur)</label>
+        <input type="email" [value]="user().email" disabled />
+      </div>
+
+      <div class="actions">
+        <button type="submit" class="btn btn-primary">
+          <lucide-icon [img]="saveIcon" [size]="14"></lucide-icon>
+          <span>Profili Güncelle</span>
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card ws-card">
+    <div class="ws-head">
+      <h3>Aktif Workspace Üyeliklerim ({{ memberships().length }})</h3>
+      <a class="btn btn-secondary sm" routerLink="/workspaces/create">+ Yeni Workspace</a>
+    </div>
+
+    @for (item of memberships(); track item.workspace.id) {
+      <div class="ws-row">
+        <span class="dot" [style.background-color]="item.workspace.color"></span>
+        <div class="ws-info">
+          <strong>{{ item.workspace.name }}</strong>
+          <span>{{ item.role ? wsRoleLabels[item.role] : 'Üye' }}</span>
+        </div>
+        <a class="btn btn-ghost sm" [routerLink]="['/workspaces', item.workspace.id, 'dashboard']">
+          Aç →
+        </a>
+      </div>
+    }
+  </section>
+</div>

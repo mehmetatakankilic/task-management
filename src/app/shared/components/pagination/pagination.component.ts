@@ -8,51 +8,8 @@ import { ChevronLeft, ChevronRight, LucideAngularModule } from 'lucide-angular';
   selector: 'app-pagination',
   standalone: true,
   imports: [LucideAngularModule],
-  template: `
-    @if (totalPages() > 1) {
-      <nav class="pagination" aria-label="Sayfalama">
-        <span class="summary">
-          Toplam <strong>{{ totalElements() }}</strong> kayıt · Sayfa {{ page() + 1 }} / {{ totalPages() }}
-        </span>
-        <div class="controls">
-          <button
-            type="button"
-            class="btn btn-secondary sm"
-            [disabled]="page() <= 0"
-            (click)="goTo(page() - 1)"
-            aria-label="Önceki sayfa"
-          >
-            <lucide-icon [img]="prevIcon" [size]="14"></lucide-icon>
-            <span>Önceki</span>
-          </button>
-          <button
-            type="button"
-            class="btn btn-secondary sm"
-            [disabled]="page() + 1 >= totalPages()"
-            (click)="goTo(page() + 1)"
-            aria-label="Sonraki sayfa"
-          >
-            <span>Sonraki</span>
-            <lucide-icon [img]="nextIcon" [size]="14"></lucide-icon>
-          </button>
-        </div>
-      </nav>
-    }
-  `,
-  styles: `
-    .pagination {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 12px 18px;
-      border-top: 1px solid var(--border-subtle);
-      flex-wrap: wrap;
-    }
-    .summary { font-size: 12.5px; color: var(--text-muted); strong { color: var(--text-primary); } }
-    .controls { display: flex; gap: 6px; }
-    .btn.sm { height: 30px; padding: 0 10px; font-size: 12px; &:disabled { opacity: 0.45; cursor: not-allowed; } }
-  `,
+  templateUrl: './pagination.component.html',
+  styleUrl: './pagination.component.scss',
 })
 export class PaginationComponent {
   readonly page = input<number>(0);

@@ -1,0 +1,134 @@
+<div class="members-page">
+  <div class="toolbar">
+    <div class="role-filters">
+      <button
+        type="button"
+        class="filter-btn"
+        [class.active]="roleFilter() === 'ALL'"
+        (click)="roleFilter.set('ALL')"
+      >
+        Tümü ({{ store.workspaceUsers().length }})
+      </button>
+      @for (r of roles; track r) {
+        <button
+          type="button"
+          class="filter-btn"
+          [class.active]="roleFilter() === r"
+          (click)="roleFilter.set(r)"
+        >
+          {{ roleLabels[r] }}
+        </button>
+      }
+    </div>
+
+    @if (permissions.canManageWorkspaceMembers()) {
+      <button type="button" class="btn btn-primary" (click)="showModal.set(true)">
+        <lucide-icon [img]="plusIcon" [size]="15"></lucide-icon>
+        <span>Workspace'e Üye Ekle</span>
+      </button>
+    }
+  </div>
+
+  <div class="card table-card">
+    <table class="members-table">
+      <thead>
+        <tr>
+          <th>Kullanıcı</th>
+          <th>Unvan</th>
+          <th>Workspace Rolü</th>
+          <th>Durum</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of filteredMembers(); track item.id) {
+          <tr>
+            <td>
+              <div class="user-cell">
+                <span class="avatar" [style.background-color]="item.user.avatarColor ?? '#4f46e5'">
+                  {{ item.user.avatarInitials }}
+                </span>
+                <div>
+                  <strong>{{ item.user.fullName }}</strong>
+                  <span class="email">
+                    <lucide-icon [img]="mailIcon" [size]="12"></lucide-icon>
+                    {{ item.user.email }}
+                  </span>
+                </div>
+              </div>
+            </td>
+            <td class="secondary">{{ item.user.title }}</td>
+            <td>
+              @if (permissions.canManageWorkspaceMembers() && item.role !== WorkspaceRole.OWNER) {
+                <select
+                  class="role-select"
+                  [value]="item.role"
+                  (change)="onRoleChange(item.user.id, $event)"
+                >
+                  <option [value]="WorkspaceRole.ADMIN">{{ roleLabels[WorkspaceRole.ADMIN] }}</option>
+                  <option [value]="WorkspaceRole.MEMBER">{{ roleLabels[WorkspaceRole.MEMBER] }}</option>
+                </select>
+              } @else {
+                <span class="role-badge">
+                  <lucide-icon [img]="shieldIcon" [size]="12"></lucide-icon>
+                  {{ roleLabels[item.role] }}
+                </span>
+              }
+            </td>
+            <td>
+              <span
+                class="badge"
+                [class.badge-done]="item.user.status === AccountStatus.ACTIVE"
+                [class.badge-review]="item.user.status === AccountStatus.UNVERIFIED"
+                [class.badge-todo]="item.user.status === AccountStatus.SUSPENDED"
+              >
+                {{ accountStatusLabels[item.user.status] }}
+              </span>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="4" class="empty">Kriterlere uygun üye bulunamadı.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (showModal()) {
+    <div class="modal-backdrop" (click)="closeModal()">
+      <div class="card modal-panel" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <h3>Workspace'e Yeni Üye Ekle</h3>
+          <button type="button" class="close-btn" (click)="closeModal()">
+            <lucide-icon [img]="closeIcon" [size]="18"></lucide-icon>
+          </button>
+        </div>
+        <form class="modal-form" [formGroup]="form" (ngSubmit)="submit()">
+          <div class="form-field">
+            <label for="m-name">Ad Soyad</label>
+            <input id="m-name" type="text" formControlName="fullName" placeholder="Ör: Burak Şahin" />
+          </div>
+          <div class="form-field">
+            <label for="m-email">E-posta</label>
+            <input id="m-email" type="email" formControlName="email" placeholder="burak@taskflow.dev" />
+          </div>
+          <div class="form-field">
+            <label for="m-title">Unvan</label>
+            <input id="m-title" type="text" formControlName="title" placeholder="Ör: QA Mühendisi" />
+          </div>
+          <div class="form-field">
+            <label for="m-role">Workspace Rolü</label>
+            <select id="m-role" formControlName="role">
+              <option [value]="WorkspaceRole.MEMBER">{{ roleLabels[WorkspaceRole.MEMBER] }}</option>
+              <option [value]="WorkspaceRole.ADMIN">{{ roleLabels[WorkspaceRole.ADMIN] }}</option>
+            </select>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" (click)="closeModal()">Vazgeç</button>
+            <button type="submit" class="btn btn-primary">Üye Ekle</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>

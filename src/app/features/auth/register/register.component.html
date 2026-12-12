@@ -1,0 +1,63 @@
+<div class="card auth-card">
+  <div class="auth-brand">
+    <span class="brand-mark">
+      <lucide-icon [img]="brandIcon" [size]="20" [strokeWidth]="2.2"></lucide-icon>
+    </span>
+    <div>
+      <h1>Hesap Oluştur</h1>
+      <p>Tek hesapla birden fazla Workspace ve projeye katılın.</p>
+    </div>
+  </div>
+
+  @if (submitted()) {
+    <div class="success-box">
+      <lucide-icon [img]="checkIcon" [size]="22"></lucide-icon>
+      <div>
+        <strong>Doğrulama bağlantısı gönderildi</strong>
+        <p>
+          Eğer bu e-posta adresiyle kayıt işlemi uygunsa, doğrulama bağlantısı gelen kutunuza iletilmiştir.
+          Hesabınızı doğruladıktan sonra giriş yapabilirsiniz.
+        </p>
+      </div>
+    </div>
+    <div class="footer-links">
+      <a class="btn btn-primary full" routerLink="/verify-email">E-postayı Doğrula</a>
+      <a class="text-link" routerLink="/login">Giriş ekranına dön</a>
+    </div>
+  } @else {
+    <form class="auth-form" [formGroup]="form" (ngSubmit)="onSubmit()">
+      <div class="form-field">
+        <label for="fullName">Ad Soyad *</label>
+        <input id="fullName" type="text" formControlName="fullName" placeholder="Ör: Mehmet Atakan" />
+        @if (form.controls.fullName.touched && form.controls.fullName.invalid) {
+          <span class="error">Ad soyad en az 3 karakter olmalıdır.</span>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="email">E-posta *</label>
+        <input id="email" type="email" formControlName="email" placeholder="ad.soyad@ornek.com" />
+        @if (form.controls.email.touched && form.controls.email.invalid) {
+          <span class="error">Geçerli bir e-posta adresi girin.</span>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="password">Şifre (en az 12 karakter) *</label>
+        <input id="password" type="password" formControlName="password" placeholder="En az 12 karakter" />
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          <span class="error">Güvenlik gereği şifre 12–128 karakter arasında olmalıdır.</span>
+        }
+      </div>
+
+      <button type="submit" class="btn btn-primary full">
+        <span>Kayıt Ol</span>
+        <lucide-icon [img]="arrowIcon" [size]="15"></lucide-icon>
+      </button>
+    </form>
+
+    <div class="footer-links">
+      <span>Zaten hesabınız var mı? <a class="text-link" routerLink="/login">Giriş Yap</a></span>
+    </div>
+  }
+</div>

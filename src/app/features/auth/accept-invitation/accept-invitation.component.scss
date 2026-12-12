@@ -1,0 +1,26 @@
+.auth-card { width: 100%; max-width: 440px; padding: 28px; display: flex; flex-direction: column; gap: 18px; box-shadow: var(--shadow-md); }
+.auth-brand { display: flex; align-items: center; gap: 12px; h1 { font-size: 18px; } p { font-size: 12.5px; color: var(--text-muted); } }
+.brand-mark { width: 40px; height: 40px; border-radius: var(--radius-md); background-color: var(--color-primary-soft); color: var(--color-primary); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.auth-form { display: flex; flex-direction: column; gap: 13px; }
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  label { font-size: 12.5px; font-weight: 500; color: var(--text-secondary); }
+  input { height: 38px; padding: 0 12px; border-radius: var(--radius-md); border: 1px solid var(--border-default); background-color: var(--bg-surface); font-size: 13px; }
+}
+.full { width: 100%; height: 38px; }
+.alert {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  &.success { background-color: var(--status-done-bg); color: var(--status-done-text); }
+  &.error { background-color: var(--status-danger-bg); color: var(--status-danger-text); }
+}
+.signed-in-note { font-size: 12.5px; color: var(--text-secondary); }
+.auth-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.footer-links { text-align: center; font-size: 12.5px; }
+.text-link { color: var(--color-primary); font-weight: 500; }

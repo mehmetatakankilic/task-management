@@ -1,0 +1,51 @@
+<div class="ws-create-page">
+  <a class="back-link" [routerLink]="['/workspaces', store.activeWorkspaceId(), 'dashboard']">
+    <lucide-icon [img]="backIcon" [size]="15"></lucide-icon>
+    <span>Çalışma Alanına Dön</span>
+  </a>
+
+  <section class="card create-card">
+    <div class="card-head">
+      <span class="head-icon"><lucide-icon [img]="wsIcon" [size]="20"></lucide-icon></span>
+      <div>
+        <h2>Yeni Workspace Oluştur</h2>
+        <p>Oluşturduğunuz çalışma alanında otomatik olarak <strong>OWNER</strong> rolünü alırsınız.</p>
+      </div>
+    </div>
+
+    <form class="create-form" [formGroup]="form" (ngSubmit)="submit()">
+      <div class="form-field">
+        <label for="ws-name">Çalışma Alanı Adı *</label>
+        <input id="ws-name" type="text" formControlName="name" placeholder="Ör: Acme Mühendislik" />
+        @if (form.controls.name.touched && form.controls.name.invalid) {
+          <span class="error">En az 3 karakter girin.</span>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="ws-desc">Açıklama</label>
+        <textarea id="ws-desc" rows="3" formControlName="description" placeholder="Bu çalışma alanının amacı..."></textarea>
+      </div>
+
+      <div class="form-field">
+        <label>Renk Etiketi</label>
+        <div class="color-picker">
+          @for (c of colors; track c) {
+            <button
+              type="button"
+              class="swatch"
+              [style.background-color]="c"
+              [class.selected]="form.controls.color.value === c"
+              (click)="form.controls.color.setValue(c)"
+            ></button>
+          }
+        </div>
+      </div>
+
+      <div class="actions">
+        <a class="btn btn-secondary" [routerLink]="['/workspaces', store.activeWorkspaceId(), 'dashboard']">Vazgeç</a>
+        <button type="submit" class="btn btn-primary">Workspace Oluştur</button>
+      </div>
+    </form>
+  </section>
+</div>

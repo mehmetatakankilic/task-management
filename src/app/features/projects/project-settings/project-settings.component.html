@@ -1,0 +1,75 @@
+@if (project(); as proj) {
+  <div class="settings-page">
+    <div class="header-bar">
+      <div>
+        <h2>Proje Yapılandırması — {{ proj.name }}</h2>
+        <p class="subtitle">
+          Bu kurallar yalnızca <strong>{{ proj.name }}</strong> ({{ proj.code }}) projesini etkiler. Yalnızca <strong>PROJECT_ADMIN</strong> değiştirebilir.
+        </p>
+      </div>
+      @if (savedNotice()) {
+        <span class="saved-pill">Ayar güncellendi</span>
+      }
+    </div>
+
+    <div class="settings-grid">
+      <!-- Permissions (13 OpenAPI toggles) -->
+      <section class="card settings-card">
+        <div class="card-head">
+          <span class="head-icon"><lucide-icon [img]="shieldIcon" [size]="17"></lucide-icon></span>
+          <div>
+            <h3>Yetki Kuralları (Permissions — 13 Kural)</h3>
+            <p>PATCH /settings/permissions kontratına karşılık gelir.</p>
+          </div>
+        </div>
+
+        <div class="toggle-list">
+          @for (item of permissionToggles; track item.key) {
+            <label class="toggle-row">
+              <div class="toggle-text">
+                <strong>{{ item.label }}</strong>
+                <span>{{ item.description }}</span>
+              </div>
+              <input
+                type="checkbox"
+                class="switch-input"
+                [checked]="proj.settings[item.key]"
+                [disabled]="!canEdit()"
+                (change)="onToggle(item.key, $event)"
+              />
+            </label>
+          }
+        </div>
+      </section>
+
+      <!-- Workflow (4 OpenAPI toggles) -->
+      <section class="card settings-card">
+        <div class="card-head">
+          <span class="head-icon"><lucide-icon [img]="slidersIcon" [size]="17"></lucide-icon></span>
+          <div>
+            <h3>İş Akışı Kuralları (Workflow — 4 Kural)</h3>
+            <p>PATCH /settings/workflow kontratına karşılık gelir.</p>
+          </div>
+        </div>
+
+        <div class="toggle-list">
+          @for (item of workflowToggles; track item.key) {
+            <label class="toggle-row">
+              <div class="toggle-text">
+                <strong>{{ item.label }}</strong>
+                <span>{{ item.description }}</span>
+              </div>
+              <input
+                type="checkbox"
+                class="switch-input"
+                [checked]="proj.settings[item.key]"
+                [disabled]="!canEdit()"
+                (change)="onToggle(item.key, $event)"
+              />
+            </label>
+          }
+        </div>
+      </section>
+    </div>
+  </div>
+}

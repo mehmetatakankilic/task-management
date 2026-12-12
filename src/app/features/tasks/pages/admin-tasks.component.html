@@ -1,0 +1,238 @@
+<div class="tasks-page">
+  @if (scopedProject(); as proj) {
+    <div class="scoped-bar">
+      <a
+        class="back-link"
+        [routerLink]="['/workspaces', wsId(), 'projects', proj.id, 'overview']"
+      >
+        <lucide-icon [img]="backIcon" [size]="15"></lucide-icon>
+        <span>{{ proj.name }} Özetine Dön</span>
+      </a>
+    </div>
+  }
+
+  <div class="toolbar">
+    <div class="filter-group">
+      <div class="tabs">
+        <button
+          type="button"
+          class="tab-btn"
+          [class.active]="statusFilter() === 'ALL'"
+          (click)="statusFilter.set('ALL')"
+        >
+          Tümü ({{ baseTasks().length }})
+        </button>
+        @for (st of statuses; track st) {
+          <button
+            type="button"
+            class="tab-btn"
+            [class.active]="statusFilter() === st"
+            (click)="statusFilter.set(st)"
+          >
+            {{ statusLabels[st] }}
+          </button>
+        }
+      </div>
+
+      @if (!scopedProject()) {
+        <select
+          class="project-select"
+          [value]="selectedProjectFilter()"
+          (change)="onProjectFilterChange($event)"
+        >
+          <option value="ALL">Tüm Projeler</option>
+          @for (p of store.contentAccessibleProjects(); track p.id) {
+            <option [value]="p.id">{{ p.code }} — {{ p.name }}</option>
+          }
+        </select>
+      }
+    </div>
+
+    @if (permissions.canCreateTask(scopedProject()?.id)) {
+      <button type="button" class="btn btn-primary" (click)="openModal()">
+        <lucide-icon [img]="plusIcon" [size]="15"></lucide-icon>
+        <span>Yeni Görev</span>
+      </button>
+    }
+  </div>
+
+  <div class="card table-card">
+    <table class="tasks-table">
+      <thead>
+        <tr>
+          <th>Kod</th>
+          <th>Görev Başlığı</th>
+          <th>Proje</th>
+          <th>Öncelik</th>
+          <th>Durum</th>
+          <th>Atanan Geliştirici</th>
+          <th>Teslim</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (task of filteredTasks(); track task.id) {
+          @let proj = store.getProjectById(task.projectId);
+          <tr>
+            <td class="code-cell">
+              <a [routerLink]="['/workspaces', wsId(), 'projects', task.projectId, 'tasks', task.id]">
+                {{ task.taskKey }}
+              </a>
+            </td>
+            <td>
+              <div class="title-cell">
+                <a
+                  class="task-link"
+                  [routerLink]="['/workspaces', wsId(), 'projects', task.projectId, 'tasks', task.id]"
+                >
+                  {{ task.title }}
+                </a>
+                @if (task.sourceBranch) {
+                  <span class="branch-chip">
+                    <lucide-icon [img]="branchIcon" [size]="11"></lucide-icon>
+                    {{ task.sourceBranch }}
+                  </span>
+                }
+              </div>
+            </td>
+            <td>
+              <span class="proj-chip">
+                <span class="dot" [style.background-color]="proj?.color ?? '#4f46e5'"></span>
+                {{ proj?.code ?? '—' }}
+              </span>
+            </td>
+            <td>
+              <span class="priority-pill" [class]="'priority-' + task.priority.toLowerCase()">
+                {{ priorityLabels[task.priority] }}
+              </span>
+            </td>
+            <td>
+              <span class="badge" [class]="getStatusClass(task.status)">
+                {{ statusLabels[task.status] }}
+              </span>
+            </td>
+            <td>
+              <select
+                class="assignee-select"
+                [value]="task.assigneeId ?? ''"
+                (change)="onAssignChange(task.id, $event)"
+                [disabled]="!permissions.canAssignTask(task.projectId) || task.status !== TaskStatus.TODO"
+              >
+                <option value="">Atanmadı (Boşta)</option>
+                @for (m of getProjectDevelopers(task.projectId); track m.user.id) {
+                  <option [value]="m.user.id">{{ m.user.fullName }}</option>
+                }
+              </select>
+            </td>
+            <td class="date-cell">{{ formatDate(task.dueDate) }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="7" class="empty">Bu filtreye uygun görev bulunamadı.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Yeni Görev Modal -->
+  @if (showModal()) {
+    <div class="modal-backdrop" (click)="closeModal()">
+      <div class="card modal-panel" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div>
+            <h3>Yeni Görev Oluştur</h3>
+            <p>Görevi bir geliştiriciye atayabilir veya üstlenilmesi için boşta bırakabilirsiniz.</p>
+          </div>
+          <button type="button" class="close-btn" (click)="closeModal()">
+            <lucide-icon [img]="closeIcon" [size]="18"></lucide-icon>
+          </button>
+        </div>
+
+        <form class="modal-form" [formGroup]="form" (ngSubmit)="submitTask()">
+          @if (!scopedProject()) {
+            <div class="form-field">
+              <label for="t-proj">Proje *</label>
+              <select id="t-proj" formControlName="projectId">
+                @for (p of store.contentAccessibleProjects(); track p.id) {
+                  <option [value]="p.id">{{ p.code }} — {{ p.name }}</option>
+                }
+              </select>
+            </div>
+          }
+
+          <div class="form-field">
+            <label for="t-title">Görev Başlığı *</label>
+            <input
+              id="t-title"
+              type="text"
+              formControlName="title"
+              placeholder="Ör: Çoklu dil desteği altyapısının kurulması"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="t-desc">Açıklama *</label>
+            <textarea
+              id="t-desc"
+              rows="3"
+              formControlName="description"
+              placeholder="Kabul kriterleri ve teknik detaylar..."
+            ></textarea>
+          </div>
+
+          <div class="form-row">
+            <div class="form-field flex-1">
+              <label for="t-type">Görev Tipi</label>
+              <select id="t-type" formControlName="taskType">
+                @for (tt of taskTypes; track tt) {
+                  <option [value]="tt">{{ typeLabels[tt] }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="form-field flex-1">
+              <label for="t-priority">Öncelik</label>
+              <select id="t-priority" formControlName="priority">
+                @for (p of priorities; track p) {
+                  <option [value]="p">{{ priorityLabels[p] }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="form-field flex-1">
+              <label for="t-due">Hedef Tarih</label>
+              <input id="t-due" type="date" formControlName="dueDate" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-field flex-1">
+              <label for="t-assignee">Atanan Geliştirici (Opsiyonel)</label>
+              <select id="t-assignee" formControlName="assigneeId">
+                <option value="">Atanmadı (Geliştirici üstlensin)</option>
+                @for (m of modalProjectDevelopers(); track m.user.id) {
+                  <option [value]="m.user.id">{{ m.user.fullName }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="form-field flex-1">
+              <label for="t-reviewer">İnceleyici / Mentor</label>
+              <select id="t-reviewer" formControlName="reviewerId">
+                <option value="">Seçilmedi</option>
+                @for (m of modalProjectMentors(); track m.user.id) {
+                  <option [value]="m.user.id">{{ m.user.fullName }}</option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" (click)="closeModal()">Vazgeç</button>
+            <button type="submit" class="btn btn-primary">Görevi Oluştur</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>

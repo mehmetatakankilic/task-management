@@ -1,0 +1,27 @@
+@if (dialog.active(); as opts) {
+  <div class="backdrop" (click)="dialog.decide(false)" role="dialog" aria-modal="true">
+    <div class="card panel" (click)="$event.stopPropagation()">
+      <div class="head">
+        <span class="icon" [class.danger]="opts.danger">
+          <lucide-icon [img]="warnIcon" [size]="18"></lucide-icon>
+        </span>
+        <h3>{{ opts.title }}</h3>
+      </div>
+      <p class="message">{{ opts.message }}</p>
+      <div class="actions">
+        <button type="button" class="btn btn-secondary" (click)="dialog.decide(false)">
+          {{ opts.cancelLabel }}
+        </button>
+        <button
+          type="button"
+          class="btn"
+          [class.btn-danger]="opts.danger"
+          [class.btn-primary]="!opts.danger"
+          (click)="dialog.decide(true)"
+        >
+          {{ opts.confirmLabel }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

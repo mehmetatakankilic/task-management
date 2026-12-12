@@ -1,0 +1,288 @@
+@if (task(); as t) {
+  <div class="task-detail-page">
+    <div class="top-bar">
+      <a class="back-link" [routerLink]="backRoute()">
+        <lucide-icon [img]="backIcon" [size]="15"></lucide-icon>
+        <span>Görev Panosuna Dön</span>
+      </a>
+
+      <div class="top-actions">
+        @if (canClaim()) {
+          <button type="button" class="btn btn-primary" (click)="claimTask()">
+            <lucide-icon [img]="handIcon" [size]="15"></lucide-icon>
+            <span>Görevi Üstlen</span>
+          </button>
+        }
+        @if (canStart()) {
+          <button type="button" class="btn btn-primary" (click)="startTask()">
+            <lucide-icon [img]="playIcon" [size]="14"></lucide-icon>
+            <span>Görevi Başlat</span>
+          </button>
+        }
+        @if (canRelease()) {
+          <button type="button" class="btn btn-secondary" (click)="releaseTask()">
+            <lucide-icon [img]="undoIcon" [size]="14"></lucide-icon>
+            <span>Görevi Bırak</span>
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (bannerMessage()) {
+      <div class="alert-banner" [class.error]="bannerError()">
+        {{ bannerMessage() }}
+      </div>
+    }
+
+    <div class="detail-grid">
+      <div class="main-col">
+        <section class="card content-card">
+          <div class="task-header-meta">
+            <span class="code-pill">{{ t.taskKey }}</span>
+            <span class="type-pill">{{ typeLabels[t.taskType] }}</span>
+            <span class="badge" [class]="getStatusClass(t.status)">
+              {{ statusLabels[t.status] }}
+            </span>
+            <span class="priority-pill" [class]="'priority-' + t.priority.toLowerCase()">
+              {{ priorityLabels[t.priority] }}
+            </span>
+            <span class="version-pill">v{{ t.version }}</span>
+          </div>
+
+          <h2>{{ t.title }}</h2>
+          <p class="task-desc">{{ t.description }}</p>
+        </section>
+
+        @if (latestReview(); as rev) {
+          <section
+            class="card review-feedback-card"
+            [class.approved]="rev.decision === ReviewDecision.APPROVED"
+            [class.revision]="rev.decision === ReviewDecision.REVISION_REQUESTED"
+          >
+            <div class="feedback-header">
+              <lucide-icon
+                [img]="rev.decision === ReviewDecision.APPROVED ? checkIcon : alertIcon"
+                [size]="16"
+              ></lucide-icon>
+              <strong>
+                {{
+                  rev.decision === ReviewDecision.APPROVED
+                    ? 'Görev Onaylandı'
+                    : 'Revizyon İstendi'
+                }}
+              </strong>
+              <span class="feedback-meta">
+                {{ store.getUserById(rev.reviewerId)?.fullName }} · {{ formatDateTime(rev.reviewedAt) }}
+              </span>
+            </div>
+            <p>{{ rev.feedback }}</p>
+          </section>
+        }
+
+        <!-- Geliştirme & Teslim Paneli (Yalnızca görev sahibi + IN_PROGRESS) -->
+        @if (isTaskOwner() && t.status === TaskStatus.IN_PROGRESS) {
+          <section class="card action-card">
+            <div class="section-head">
+              <h3>Teslim Et / Kontrole Gönder</h3>
+              <span>
+                {{
+                  project()?.settings?.reviewRequired
+                    ? 'Onay zorunlu: Görev İncelemede aşamasına taşınacaktır.'
+                    : 'Onay kapalı: Teslim edildiğinde görev otomatik tamamlanacaktır.'
+                }}
+              </span>
+            </div>
+
+            <form class="submit-form" [formGroup]="submissionForm" (ngSubmit)="submitForReview()">
+              @if (t.taskType === TaskType.SOFTWARE) {
+                <div class="form-row">
+                  <div class="form-field flex-1">
+                    <label for="sourceBranch">
+                      Çalışılan Branch {{ project()?.settings?.requireBranch ? '*' : '(Opsiyonel)' }}
+                    </label>
+                    <input
+                      id="sourceBranch"
+                      type="text"
+                      formControlName="sourceBranch"
+                      placeholder="Ör: feat/core-103-isolation"
+                    />
+                  </div>
+                  <div class="form-field flex-1">
+                    <label for="mergeRequestUrl">
+                      Merge / Pull Request URL {{ project()?.settings?.requireMergeRequest ? '*' : '(Opsiyonel)' }}
+                    </label>
+                    <input
+                      id="mergeRequestUrl"
+                      type="url"
+                      formControlName="mergeRequestUrl"
+                      placeholder="https://gitlab.com/org/repo/-/merge_requests/12"
+                    />
+                  </div>
+                </div>
+              }
+
+              <div class="form-field">
+                <label for="submissionNote">
+                  Teslim Açıklaması {{ project()?.settings?.submissionNotesRequired ? '*' : '(Opsiyonel)' }}
+                </label>
+                <textarea
+                  id="submissionNote"
+                  rows="3"
+                  formControlName="submissionNote"
+                  placeholder="Yapılan çalışmalar, kontrol edilmesi gereken noktalar..."
+                ></textarea>
+              </div>
+
+              <div class="form-actions">
+                @if (t.taskType === TaskType.SOFTWARE) {
+                  <button type="button" class="btn btn-secondary" (click)="saveTechnicalInfo()">
+                    <lucide-icon [img]="branchIcon" [size]="14"></lucide-icon>
+                    <span>Teknik Bilgileri Kaydet</span>
+                  </button>
+                }
+                <button type="submit" class="btn btn-primary">
+                  <lucide-icon [img]="sendIcon" [size]="14"></lucide-icon>
+                  <span>{{ project()?.settings?.reviewRequired ? 'Kontrole Gönder' : 'Teslim Et & Tamamla' }}</span>
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section class="card action-card">
+            <div class="section-head">
+              <h3>Süreç Notları (Progress Notes)</h3>
+              <span>Geliştirme sırasında ara ilerleme notlarınızı kaydedin (yalnızca eklenir).</span>
+            </div>
+
+            <form class="inline-form" [formGroup]="noteForm" (ngSubmit)="addNote()">
+              <input type="text" formControlName="body" placeholder="Ör: Form validasyonları tamamlandı..." />
+              <button type="submit" class="btn btn-secondary">Not Ekle</button>
+            </form>
+
+            @if (t.progressNotes.length > 0) {
+              <div class="notes-list">
+                @for (n of t.progressNotes; track n.id) {
+                  <div class="note-item">
+                    <p>{{ n.body }}</p>
+                    <span>{{ store.getUserById(n.authorId)?.fullName }} · {{ formatDateTime(n.createdAt) }}</span>
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        }
+
+        <!-- İnceleme Paneli (ST-05: Kendi teslimini onaylama engellenir) -->
+        @if (t.status === TaskStatus.IN_REVIEW && permissions.canApproveTask(t.projectId)) {
+          <section class="card action-card">
+            <div class="section-head">
+              <h3>Kontrol & Onay İşlemi</h3>
+              @if (!permissions.canDecideTaskReview(t.id)) {
+                <span class="self-review-warning">
+                  Kendi gönderdiğiniz teslimi onaylayamaz veya revizyon kararı veremezsiniz (ST-05).
+                </span>
+              } @else {
+                <span>Son teslimi inceleyip onaylayabilir veya açıklamayla revizyon isteyebilirsiniz.</span>
+              }
+            </div>
+
+            @if (permissions.canDecideTaskReview(t.id)) {
+              <form class="review-form" [formGroup]="reviewForm">
+                <div class="form-field">
+                  <label for="rev-feedback">İnceleme / Revizyon Açıklaması (Revizyon için zorunlu)</label>
+                  <textarea
+                    id="rev-feedback"
+                    rows="3"
+                    formControlName="feedback"
+                    placeholder="Onay notu veya revizyon talebinin detaylarını yazın..."
+                  ></textarea>
+                </div>
+                <div class="form-actions">
+                  <button type="button" class="btn btn-danger-outline" (click)="requestRevision()">
+                    <lucide-icon [img]="undoIcon" [size]="14"></lucide-icon>
+                    <span>Revizyon İste</span>
+                  </button>
+                  <button type="button" class="btn btn-primary" (click)="approveTask()">
+                    <lucide-icon [img]="checkIcon" [size]="14"></lucide-icon>
+                    <span>Onayla ve Tamamla</span>
+                  </button>
+                </div>
+              </form>
+            }
+          </section>
+        }
+
+        <!-- Değişmez Teslim & İnceleme Geçmişi (UC-042) -->
+        @if (submissions().length > 0) {
+          <section class="card content-card">
+            <h3 class="sub-heading">Teslim ve İnceleme Geçmişi ({{ submissions().length }})</h3>
+            @for (sub of submissions(); track sub.id) {
+              <div class="submission-box">
+                <div class="sub-meta">
+                  <span class="attempt-pill">Deneme #{{ sub.attemptNumber }}</span>
+                  <span class="badge" [class]="getSubmissionClass(sub.status)">
+                    {{ subStatusLabels[sub.status] }}
+                  </span>
+                  @if (sub.sourceBranch) {
+                    <span class="branch-chip">
+                      <lucide-icon [img]="branchIcon" [size]="12"></lucide-icon>
+                      {{ sub.sourceBranch }}
+                    </span>
+                  }
+                  @if (sub.mergeRequestUrl) {
+                    <a class="mr-link" [href]="sub.mergeRequestUrl" target="_blank" rel="noopener">
+                      <lucide-icon [img]="linkIcon" [size]="12"></lucide-icon>
+                      MR / PR
+                    </a>
+                  }
+                  <span class="time">{{ formatDateTime(sub.submittedAt) }}</span>
+                </div>
+                @if (sub.submissionNote) {
+                  <p class="sub-summary">{{ sub.submissionNote }}</p>
+                }
+                @if (sub.review; as r) {
+                  <p class="sub-review-note">
+                    <strong>{{ store.getUserById(r.reviewerId)?.fullName }}:</strong> {{ r.feedback }}
+                  </p>
+                }
+              </div>
+            }
+          </section>
+        }
+      </div>
+
+      <aside class="side-col">
+        <section class="card meta-card">
+          <h3>Görev Bilgileri</h3>
+          <dl class="meta-list">
+            <div><dt>Oluşturan</dt><dd>{{ store.getUserById(t.reporterId)?.fullName ?? '—' }}</dd></div>
+            <div><dt>Sorumlu</dt><dd>{{ store.getUserById(t.assigneeId)?.fullName ?? 'Atanmadı' }}</dd></div>
+            <div><dt>Oluşturulma</dt><dd>{{ formatDate(t.createdAt) }}</dd></div>
+            <div><dt>Başlama</dt><dd>{{ t.startedAt ? formatDate(t.startedAt) : '—' }}</dd></div>
+            <div><dt>Tamamlanma</dt><dd>{{ t.completedAt ? formatDate(t.completedAt) : '—' }}</dd></div>
+            <div><dt>Teslim Tarihi</dt><dd>{{ formatDate(t.dueDate) }}</dd></div>
+            @if (t.taskType === TaskType.SOFTWARE) {
+              <div><dt>Source Branch</dt><dd class="mono">{{ t.sourceBranch ?? '—' }}</dd></div>
+              <div><dt>Target Branch</dt><dd class="mono">{{ t.targetBranch ?? project()?.defaultTargetBranch ?? 'main' }}</dd></div>
+            }
+          </dl>
+        </section>
+
+        <section class="card meta-card">
+          <h3>İşlem Geçmişi</h3>
+          <div class="activity-list">
+            @for (a of activities(); track a.id) {
+              <div class="activity-row">
+                <strong>{{ store.getUserById(a.actorId)?.fullName ?? 'Sistem' }}</strong>
+                <p>{{ a.detail }}</p>
+                <span>{{ formatDateTime(a.occurredAt) }}</span>
+              </div>
+            } @empty {
+              <p class="muted-empty">Kayıtlı işlem yok.</p>
+            }
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+}

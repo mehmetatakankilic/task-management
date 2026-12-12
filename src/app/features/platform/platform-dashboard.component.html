@@ -1,0 +1,40 @@
+<div class="platform-page">
+  <section class="stats-grid">
+    <div class="card stat-card">
+      <span class="label">Toplam Workspace</span>
+      <strong>{{ store.workspaces().length }}</strong>
+    </div>
+    <div class="card stat-card">
+      <span class="label">Toplam Proje</span>
+      <strong>{{ store.projects().length }}</strong>
+    </div>
+    <div class="card stat-card">
+      <span class="label">Kayıtlı Kullanıcı</span>
+      <strong>{{ store.users().length }}</strong>
+    </div>
+    <div class="card stat-card">
+      <span class="label">Toplam Görev</span>
+      <strong>{{ store.tasks().length }}</strong>
+    </div>
+  </section>
+
+  <section class="card list-card">
+    <div class="panel-header">
+      <h3>Platformdaki Çalışma Alanları</h3>
+    </div>
+    @for (ws of store.workspaces(); track ws.id) {
+      <div class="ws-row">
+        <span class="ws-dot" [style.background-color]="ws.color"></span>
+        <div class="ws-info">
+          <strong>{{ ws.name }}</strong>
+          <span>{{ ws.description }}</span>
+        </div>
+        <span class="slug">{{ ws.slug }}</span>
+        <a class="btn btn-secondary sm" [routerLink]="['/workspaces', ws.id, 'dashboard']">
+          <span>Workspace'i Aç</span>
+          <lucide-icon [img]="arrowIcon" [size]="13"></lucide-icon>
+        </a>
+      </div>
+    }
+  </section>
+</div>

@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
 import { platformGuard, projectGuard, workspaceGuard } from './core/guards/scoped.guards';
-import { AuthLayoutComponent } from './layout/auth-layout/auth-layout.component';
+import { AuthLayoutComponent } from './layouts/auth-layout/auth-layout.component';
 import { PlatformLayoutComponent } from './layouts/platform-layout/platform-layout.component';
 import { ProjectLayoutComponent } from './layouts/project-layout/project-layout.component';
 import { WorkspaceLayoutComponent } from './layouts/workspace-layout/workspace-layout.component';
@@ -200,7 +200,7 @@ export const routes: Routes = [
       {
         path: 'board',
         loadComponent: () =>
-          import('./features/developer/board/developer-board.component').then(
+          import('./features/tasks/board/developer-board.component').then(
             (m) => m.DeveloperBoardComponent
           ),
         data: { title: 'Görev Panosu', subtitle: 'Kanban' },
@@ -224,7 +224,7 @@ export const routes: Routes = [
       {
         path: 'my-tasks',
         loadComponent: () =>
-          import('./features/developer/my-tasks/my-tasks.component').then(
+          import('./features/tasks/my-tasks/my-tasks.component').then(
             (m) => m.MyTasksComponent
           ),
         data: { title: 'Görevlerim', subtitle: 'Üstlendiğim Görevler' },
@@ -248,7 +248,7 @@ export const routes: Routes = [
       {
         path: 'reviews',
         loadComponent: () =>
-          import('./features/admin/reviews/review-center.component').then(
+          import('./features/reviews/review-center.component').then(
             (m) => m.ReviewCenterComponent
           ),
         data: { title: 'İncelemeler', subtitle: 'Onay & Revizyon' },
@@ -256,7 +256,7 @@ export const routes: Routes = [
       {
         path: 'settings',
         loadComponent: () =>
-          import('./features/project/settings/project-settings.component').then(
+          import('./features/projects/project-settings/project-settings.component').then(
             (m) => m.ProjectSettingsComponent
           ),
         data: { title: 'Proje Ayarları', subtitle: 'Yetki & İş Akışı Yapılandırması' },
@@ -310,7 +310,7 @@ export const routes: Routes = [
       {
         path: 'activity',
         loadComponent: () =>
-          import('./features/admin/activity-logs/activity-logs.component').then(
+          import('./features/audit/activity-logs.component').then(
             (m) => m.ActivityLogsComponent
           ),
         data: { title: 'Aktivite Geçmişi', subtitle: 'Workspace Kayıtları' },

@@ -1,0 +1,141 @@
+@if (project(); as proj) {
+  <div class="detail-page">
+    <div class="top-nav">
+      <div>
+        <span class="crumb">{{ store.activeWorkspace().name }} / {{ proj.name }}</span>
+        <h2>Proje Özeti</h2>
+      </div>
+
+      <div class="nav-actions">
+        @if (permissions.canManageProjectSettings(proj.id)) {
+          <a
+            class="btn btn-secondary"
+            [routerLink]="['/workspaces', wsId(), 'projects', proj.id, 'settings']"
+          >
+            <lucide-icon [img]="slidersIcon" [size]="15"></lucide-icon>
+            <span>Proje Ayarları</span>
+          </a>
+        }
+        <a
+          class="btn btn-primary"
+          [routerLink]="['/workspaces', wsId(), 'projects', proj.id, 'board']"
+        >
+          <lucide-icon [img]="boardIcon" [size]="15"></lucide-icon>
+          <span>Görev Panosu</span>
+        </a>
+      </div>
+    </div>
+
+    <section class="card header-card">
+      <div class="header-main">
+        <span class="key-badge" [style.background-color]="proj.color">{{ proj.code }}</span>
+        <div class="header-text">
+          <h3>{{ proj.name }}</h3>
+          <p>{{ proj.description }}</p>
+          <div class="meta-pills">
+            @if (proj.defaultTargetBranch) {
+              <span class="meta-pill">
+                <lucide-icon [img]="branchIcon" [size]="12"></lucide-icon>
+                Hedef Branch: {{ proj.defaultTargetBranch }}
+              </span>
+            }
+            @if (proj.startDate || proj.endDate) {
+              <span class="meta-pill">
+                <lucide-icon [img]="calendarIcon" [size]="12"></lucide-icon>
+                {{ proj.startDate ?? '—' }} → {{ proj.endDate ?? '—' }}
+              </span>
+            }
+            @if (proj.repositoryUrl) {
+              <a class="meta-pill link" [href]="proj.repositoryUrl" target="_blank" rel="noopener">
+                <lucide-icon [img]="linkIcon" [size]="12"></lucide-icon>
+                Repository
+              </a>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-strip">
+        <div class="kpi-item">
+          <span>Üyeler</span>
+          <strong>{{ metrics().members }}</strong>
+        </div>
+        <div class="kpi-item">
+          <span>Yapılacak</span>
+          <strong>{{ metrics().todo }}</strong>
+        </div>
+        <div class="kpi-item">
+          <span>Devam Ediyor</span>
+          <strong>{{ metrics().inProgress }}</strong>
+        </div>
+        <div class="kpi-item">
+          <span>İncelemede</span>
+          <strong>{{ metrics().inReview }}</strong>
+        </div>
+        <div class="kpi-item">
+          <span>Tamamlandı</span>
+          <strong>{{ metrics().done }}</strong>
+        </div>
+      </div>
+    </section>
+
+    <div class="bottom-grid">
+      <section class="card tasks-card">
+        <div class="panel-header">
+          <h3>Son Görevler ({{ tasks().length }})</h3>
+          <a
+            class="link-action"
+            [routerLink]="['/workspaces', wsId(), 'projects', proj.id, 'tasks']"
+          >
+            Tüm Görevler →
+          </a>
+        </div>
+        <div class="task-list">
+          @for (task of tasks(); track task.id) {
+            <a
+              class="task-row"
+              [routerLink]="['/workspaces', wsId(), 'projects', proj.id, 'tasks', task.id]"
+            >
+              <span class="task-code">{{ task.taskKey }}</span>
+              <span class="task-title">{{ task.title }}</span>
+              <span class="assignee">{{ store.getUserById(task.assigneeId)?.fullName ?? 'Atanmadı' }}</span>
+              <span class="badge" [class]="getStatusBadgeClass(task.status)">
+                {{ statusLabels[task.status] }}
+              </span>
+            </a>
+          } @empty {
+            <div class="empty">Bu projede henüz görev yok.</div>
+          }
+        </div>
+      </section>
+
+      <section class="card members-card">
+        <div class="panel-header">
+          <h3>Proje Üyeleri ({{ members().length }})</h3>
+          @if (permissions.canManageProjectMembers(proj.id)) {
+            <a
+              class="link-action"
+              [routerLink]="['/workspaces', wsId(), 'projects', proj.id, 'members']"
+            >
+              Üyeleri Yönet →
+            </a>
+          }
+        </div>
+        <div class="member-list">
+          @for (m of members(); track m.id) {
+            <div class="member-row">
+              <span class="avatar" [style.background-color]="m.user.avatarColor ?? '#4f46e5'">
+                {{ m.user.avatarInitials }}
+              </span>
+              <div class="member-info">
+                <strong>{{ m.user.fullName }}</strong>
+                <span>{{ m.user.title }}</span>
+              </div>
+              <span class="role-pill">{{ projectRoleLabels[m.role] }}</span>
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+  </div>
+}

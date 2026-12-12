@@ -1,0 +1,118 @@
+<div class="invitations-page">
+  <section class="card issue-card">
+    <div class="head">
+      <span class="icon"><lucide-icon [img]="mailIcon" [size]="18"></lucide-icon></span>
+      <div>
+        <h2>{{ isProjectScope() ? 'Proje Davetleri' : 'Workspace Davetleri' }}</h2>
+        <p>
+          {{
+            isProjectScope()
+              ? store.activeProject()?.name + ' projesi için e-posta daveti gönderin.'
+              : store.activeWorkspace().name + ' çalışma alanına yeni üye davet edin.'
+          }}
+        </p>
+      </div>
+    </div>
+
+    <form class="issue-form" [formGroup]="form" (ngSubmit)="sendInvite()">
+      <input
+        type="email"
+        formControlName="email"
+        placeholder="davet@ornek.com"
+        aria-label="Davet e-postası"
+      />
+
+      @if (isProjectScope()) {
+        <select formControlName="projectRole" aria-label="Proje rolü">
+          @for (r of projectRoles; track r) {
+            <option [value]="r">{{ projectRoleLabels[r] }}</option>
+          }
+        </select>
+      } @else {
+        <select formControlName="workspaceRole" aria-label="Workspace rolü">
+          <option [value]="WorkspaceRole.MEMBER">{{ wsRoleLabels[WorkspaceRole.MEMBER] }}</option>
+          <option [value]="WorkspaceRole.ADMIN">{{ wsRoleLabels[WorkspaceRole.ADMIN] }}</option>
+        </select>
+      }
+
+      <button type="submit" class="btn btn-primary">Davet Gönder</button>
+    </form>
+
+    @if (notice()) {
+      <div class="notice">{{ notice() }}</div>
+    }
+  </section>
+
+  <section class="card list-card">
+    <div class="list-head">
+      <h3>Davet Listesi ({{ filteredInvitations().length }})</h3>
+      <div class="tabs">
+        <button type="button" class="tab" [class.active]="statusFilter() === 'ALL'" (click)="statusFilter.set('ALL')">
+          Tümü
+        </button>
+        @for (st of statuses; track st) {
+          <button type="button" class="tab" [class.active]="statusFilter() === st" (click)="statusFilter.set(st)">
+            {{ statusLabels[st] }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <table class="inv-table">
+      <thead>
+        <tr>
+          <th>E-posta</th>
+          <th>Rol</th>
+          <th>Durum</th>
+          <th>Teslimat</th>
+          <th>Son Geçerlilik</th>
+          <th class="right">İşlemler</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (inv of filteredInvitations(); track inv.id) {
+          <tr>
+            <td><strong>{{ inv.email }}</strong></td>
+            <td>
+              {{
+                inv.scope === InvitationScope.PROJECT && inv.projectRole
+                  ? projectRoleLabels[inv.projectRole]
+                  : (inv.workspaceRole ? wsRoleLabels[inv.workspaceRole] : '—')
+              }}
+            </td>
+            <td>
+              <span
+                class="badge"
+                [class.badge-review]="inv.status === InvitationStatus.PENDING"
+                [class.badge-done]="inv.status === InvitationStatus.ACCEPTED"
+                [class.badge-todo]="inv.status === InvitationStatus.REVOKED || inv.status === InvitationStatus.EXPIRED"
+              >
+                {{ statusLabels[inv.status] }}
+              </span>
+            </td>
+            <td class="muted">{{ deliveryLabels[inv.deliveryStatus] }}</td>
+            <td class="muted">{{ formatDate(inv.expiresAt) }}</td>
+            <td class="right actions-cell">
+              @if (inv.status === InvitationStatus.PENDING) {
+                <button type="button" class="btn btn-ghost sm" (click)="copyLink(inv.token)" title="Davet linkini kopyala">
+                  <lucide-icon [img]="copyIcon" [size]="13"></lucide-icon>
+                  <span>Link</span>
+                </button>
+                <button type="button" class="btn btn-ghost sm" (click)="resend(inv.id)" title="Yeniden gönder">
+                  <lucide-icon [img]="resendIcon" [size]="13"></lucide-icon>
+                </button>
+                <button type="button" class="btn btn-ghost sm danger" (click)="revoke(inv.id)" title="İptal et">
+                  <lucide-icon [img]="revokeIcon" [size]="13"></lucide-icon>
+                </button>
+              } @else {
+                <span class="muted">—</span>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="6" class="empty">Kayıtlı davet bulunmuyor.</td></tr>
+        }
+      </tbody>
+    </table>
+  </section>
+</div>

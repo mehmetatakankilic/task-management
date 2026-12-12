@@ -1,0 +1,55 @@
+<div class="card auth-card">
+  <div class="auth-brand">
+    <span class="brand-mark"><lucide-icon [img]="inviteIcon" [size]="20"></lucide-icon></span>
+    <div>
+      <h1>Davet Kabulü</h1>
+      <p>Workspace veya proje davetinizi güvenli biçimde onaylayın.</p>
+    </div>
+  </div>
+
+  @if (errorMsg()) {
+    <div class="alert error">
+      <lucide-icon [img]="alertIcon" [size]="16"></lucide-icon>
+      <span>{{ errorMsg() }}</span>
+    </div>
+  }
+
+  @if (tokenValid() === true) {
+    <div class="alert success">
+      <lucide-icon [img]="checkIcon" [size]="16"></lucide-icon>
+      <span>Davet token’ı geçerli. Özel içerik yalnızca kabul edildikten sonra açılır.</span>
+    </div>
+
+    @if (auth.isAuthenticated()) {
+      <p class="signed-in-note">
+        Aktif hesap: <strong>{{ auth.currentUser().fullName }}</strong> ({{ auth.currentUser().email }})
+      </p>
+      <button type="button" class="btn btn-primary full" (click)="accept()">
+        Daveti Kabul Et ve Katıl
+      </button>
+    } @else {
+      <p class="signed-in-note">Devam etmek için giriş yapın veya hesap oluşturun.</p>
+      <div class="auth-actions">
+        <a class="btn btn-primary" routerLink="/login">Giriş Yap</a>
+        <a class="btn btn-secondary" routerLink="/register">Kayıt Ol</a>
+      </div>
+    }
+  } @else {
+    <form class="auth-form" [formGroup]="form" (ngSubmit)="validate()">
+      <div class="form-field">
+        <label for="inv-token">Davet Token'ı</label>
+        <input
+          id="inv-token"
+          type="text"
+          formControlName="token"
+          placeholder="Ör: inv-token-001"
+        />
+      </div>
+      <button type="submit" class="btn btn-primary full">Daveti Doğrula</button>
+    </form>
+  }
+
+  <div class="footer-links">
+    <a class="text-link" routerLink="/login">Giriş ekranına dön</a>
+  </div>
+</div>

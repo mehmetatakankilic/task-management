@@ -1,0 +1,148 @@
+<div class="reviews-page">
+  @if (scopedProject(); as proj) {
+    <a
+      class="back-link"
+      [routerLink]="['/workspaces', wsId(), 'projects', proj.id, 'overview']"
+    >
+      <lucide-icon [img]="backIcon" [size]="15"></lucide-icon>
+      <span>{{ proj.name }} Özetine Dön</span>
+    </a>
+  }
+
+  <div class="toolbar">
+    <div class="tabs">
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="activeTab() === 'PENDING'"
+        (click)="activeTab.set('PENDING')"
+      >
+        İnceleme Bekleyenler ({{ pendingItems().length }})
+      </button>
+      <button
+        type="button"
+        class="tab-btn"
+        [class.active]="activeTab() === 'HISTORY'"
+        (click)="activeTab.set('HISTORY')"
+      >
+        Geçmiş Kararlar ({{ pastReviews().length }})
+      </button>
+    </div>
+  </div>
+
+  @if (notice()) {
+    <div class="notice-banner" [class.error]="noticeError()">{{ notice() }}</div>
+  }
+
+  @if (activeTab() === 'PENDING') {
+    <div class="review-cards">
+      @for (item of pendingItems(); track item.task.id) {
+        <article class="card review-card">
+          <div class="card-head">
+            <div class="head-left">
+              <span class="code-pill">{{ item.task.taskKey }}</span>
+              @if (item.submission) {
+                <span class="attempt-pill">Deneme #{{ item.submission.attemptNumber }}</span>
+              }
+              <a
+                class="task-link"
+                [routerLink]="['/workspaces', wsId(), 'projects', item.task.projectId, 'tasks', item.task.id]"
+              >
+                {{ item.task.title }}
+              </a>
+            </div>
+            <span class="badge badge-review">Onay Bekliyor</span>
+          </div>
+
+          <div class="submitter-row">
+            <span>Teslim Eden: <strong>{{ item.assignee?.fullName ?? '—' }}</strong></span>
+            @if (item.submission?.sourceBranch || item.task.sourceBranch) {
+              <span class="branch-chip">
+                <lucide-icon [img]="branchIcon" [size]="12"></lucide-icon>
+                {{ item.submission?.sourceBranch ?? item.task.sourceBranch }}
+              </span>
+            }
+            @if (item.submission?.mergeRequestUrl || item.task.mergeRequestUrl) {
+              <a
+                class="mr-link"
+                [href]="item.submission?.mergeRequestUrl ?? item.task.mergeRequestUrl"
+                target="_blank"
+                rel="noopener"
+              >
+                <lucide-icon [img]="linkIcon" [size]="12"></lucide-icon>
+                MR / PR Aç
+              </a>
+            }
+          </div>
+
+          @if (item.submission?.submissionNote) {
+            <p class="summary-box">{{ item.submission?.submissionNote }}</p>
+          }
+
+          @if (permissions.canDecideTaskReview(item.task.id)) {
+            <div class="decision-bar">
+              <input
+                type="text"
+                class="feedback-input"
+                placeholder="Onay notu veya revizyon açıklaması (revizyon için zorunlu)..."
+                [value]="getFeedback(item.task.id)"
+                (input)="setFeedback(item.task.id, $event)"
+              />
+              <div class="decision-actions">
+                <button
+                  type="button"
+                  class="btn btn-danger-outline"
+                  (click)="requestRevision(item.task.id)"
+                >
+                  <lucide-icon [img]="undoIcon" [size]="14"></lucide-icon>
+                  <span>Revizyon İste</span>
+                </button>
+                <button type="button" class="btn btn-primary" (click)="approve(item.task.id)">
+                  <lucide-icon [img]="checkIcon" [size]="14"></lucide-icon>
+                  <span>Onayla</span>
+                </button>
+              </div>
+            </div>
+          } @else {
+            <p class="self-warn">Kendi tesliminizi onaylayamazsınız (ST-05).</p>
+          }
+        </article>
+      } @empty {
+        <div class="card empty-card">
+          <lucide-icon [img]="reviewIcon" [size]="28"></lucide-icon>
+          <p>Şu anda inceleme bekleyen görev bulunmuyor.</p>
+        </div>
+      }
+    </div>
+  } @else {
+    <div class="card history-card">
+      @for (rev of pastReviews(); track rev.id) {
+        @let task = store.getTaskById(rev.taskId);
+        @let reviewer = store.getUserById(rev.reviewerId);
+        <div class="history-row">
+          <div class="history-top">
+            <a
+              class="task-link"
+              [routerLink]="['/workspaces', wsId(), 'projects', task?.projectId ?? '', 'tasks', rev.taskId]"
+            >
+              {{ task?.taskKey }} — {{ task?.title }}
+            </a>
+            <span
+              class="badge"
+              [class.badge-done]="rev.decision === ReviewDecision.APPROVED"
+              [class.badge-review]="rev.decision === ReviewDecision.REVISION_REQUESTED"
+            >
+              {{ rev.decision === ReviewDecision.APPROVED ? 'Onaylandı' : 'Revizyon İstendi' }}
+            </span>
+          </div>
+          <p class="history-feedback">{{ rev.feedback }}</p>
+          <span class="history-meta">
+            İnceleyen: {{ reviewer?.fullName ?? '—' }} · {{ formatDate(rev.reviewedAt) }}
+          </span>
+        </div>
+      } @empty {
+        <div class="empty-card">Henüz inceleme geçmişi yok.</div>
+      }
+    </div>
+  }
+</div>

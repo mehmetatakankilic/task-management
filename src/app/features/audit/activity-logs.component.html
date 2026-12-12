@@ -1,0 +1,27 @@
+<div class="card logs-card">
+  <div class="logs-header">
+    <div>
+      <h2>Aktivite Geçmişi</h2>
+      <p>{{ store.activeWorkspace().name }} çalışma alanındaki görev, teslim ve ayar hareketleri.</p>
+    </div>
+    <span class="count-pill">{{ store.workspaceActivities().length }} kayıt</span>
+  </div>
+
+  <div class="log-list">
+    @for (item of store.workspaceActivities(); track item.id) {
+      @let actor = store.getUserById(item.actorId);
+      <div class="log-row">
+        <span class="avatar" [style.background-color]="actor?.avatarColor ?? '#4f46e5'">
+          {{ actor?.avatarInitials ?? 'TF' }}
+        </span>
+        <div class="log-body">
+          <p>
+            <strong>{{ actor?.fullName ?? 'Sistem' }}</strong>
+            {{ item.detail }}
+          </p>
+          <span class="log-meta">{{ item.action }} · {{ formatDate(item.occurredAt) }}</span>
+        </div>
+      </div>
+    }
+  </div>
+</div>

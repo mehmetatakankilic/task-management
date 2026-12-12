@@ -1,0 +1,70 @@
+<div class="accounts-page">
+  <div class="info-banner">
+    <strong>Platform Operasyon Görünümü (PLATFORM_ADMIN):</strong>
+    Yalnızca hesap metadata'sı ve durum yönetimi (suspend / restore) yapılabilir; müşteri proje içeriklerine erişim yoktur.
+  </div>
+
+  @if (notice()) {
+    <div class="notice">{{ notice() }}</div>
+  }
+
+  <div class="card table-card">
+    <table class="acc-table">
+      <thead>
+        <tr>
+          <th>Hesap</th>
+          <th>Platform Rolü</th>
+          <th>Durum</th>
+          <th class="right">Operasyon</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (u of store.users(); track u.id) {
+          <tr>
+            <td>
+              <div class="user-cell">
+                <span class="avatar" [style.background-color]="u.avatarColor ?? '#4f46e5'">
+                  {{ u.avatarInitials }}
+                </span>
+                <div>
+                  <strong>{{ u.fullName }}</strong>
+                  <span>{{ u.email }}</span>
+                </div>
+              </div>
+            </td>
+            <td>
+              <span class="role-pill">
+                {{ u.platformRole === PlatformRole.PLATFORM_ADMIN ? 'PLATFORM_ADMIN' : 'USER' }}
+              </span>
+            </td>
+            <td>
+              <span
+                class="badge"
+                [class.badge-done]="u.status === AccountStatus.ACTIVE"
+                [class.badge-review]="u.status === AccountStatus.UNVERIFIED"
+                [class.badge-todo]="u.status === AccountStatus.SUSPENDED"
+              >
+                {{ statusLabels[u.status] }}
+              </span>
+            </td>
+            <td class="right">
+              @if (u.id === auth.currentUser().id) {
+                <span class="muted">Aktif oturum</span>
+              } @else if (u.status === AccountStatus.SUSPENDED) {
+                <button type="button" class="btn btn-secondary sm" (click)="restore(u.id)">
+                  <lucide-icon [img]="restoreIcon" [size]="13"></lucide-icon>
+                  <span>Aktifleştir</span>
+                </button>
+              } @else {
+                <button type="button" class="btn btn-danger-outline sm" (click)="suspend(u.id)">
+                  <lucide-icon [img]="suspendIcon" [size]="13"></lucide-icon>
+                  <span>Askıya Al</span>
+                </button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

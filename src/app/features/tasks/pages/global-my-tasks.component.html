@@ -1,0 +1,61 @@
+<div class="global-tasks-page">
+  <div class="toolbar">
+    <div class="filters">
+      <select class="select" [value]="wsFilter()" (change)="onWsFilter($event)">
+        <option value="ALL">Tüm Workspace'ler</option>
+        @for (ws of store.userWorkspaces(); track ws.id) {
+          <option [value]="ws.id">{{ ws.name }}</option>
+        }
+      </select>
+
+      <select class="select" [value]="statusFilter()" (change)="onStatusFilter($event)">
+        <option value="ALL">Tüm Durumlar</option>
+        @for (st of statuses; track st) {
+          <option [value]="st">{{ statusLabels[st] }}</option>
+        }
+      </select>
+    </div>
+
+    <span class="count-pill">{{ filtered().length }} görev</span>
+  </div>
+
+  <div class="card list-card">
+    @for (task of filtered(); track task.id) {
+      @let ws = store.getWorkspaceById(task.workspaceId);
+      @let proj = store.getProjectById(task.projectId);
+      <a
+        class="task-row"
+        [routerLink]="['/workspaces', task.workspaceId, 'projects', task.projectId, 'tasks', task.id]"
+      >
+        <div class="left">
+          <div class="meta">
+            <span class="ws-tag">{{ ws?.name }}</span>
+            <span class="proj-tag" [style.background-color]="proj?.color ?? '#4f46e5'">
+              {{ task.taskKey }}
+            </span>
+            <span class="badge" [class]="getStatusClass(task.status)">
+              {{ statusLabels[task.status] }}
+            </span>
+            <span class="priority">{{ priorityLabels[task.priority] }}</span>
+          </div>
+          <h3>{{ task.title }}</h3>
+          @if (task.sourceBranch) {
+            <span class="branch">
+              <lucide-icon [img]="branchIcon" [size]="11"></lucide-icon>
+              {{ task.sourceBranch }}
+            </span>
+          }
+        </div>
+        <span class="open">
+          <span>Aç</span>
+          <lucide-icon [img]="arrowIcon" [size]="13"></lucide-icon>
+        </span>
+      </a>
+    } @empty {
+      <div class="empty">
+        <lucide-icon [img]="checkIcon" [size]="26"></lucide-icon>
+        <p>Erişilebilir projelerde atanmış görevin bulunmuyor.</p>
+      </div>
+    }
+  </div>
+</div>
