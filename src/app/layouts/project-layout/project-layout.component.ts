@@ -24,7 +24,7 @@ import { SidebarComponent } from '../../layout/sidebar/sidebar.component';
       </div>
     </div>
   `,
-  styleUrl: '../../layout/main-layout/main-layout.component.scss',
+  styleUrl: '../shell.scss',
 })
 export class ProjectLayoutComponent {
   readonly layout = inject(LayoutService);

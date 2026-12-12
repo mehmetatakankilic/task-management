@@ -65,7 +65,12 @@
       </div>
     } @else if (scope() === 'workspace') {
       <div class="context-box">
-        <label class="ws-switcher-label" for="ws-select">Çalışma Alanı</label>
+        <div class="ws-header-line">
+          <label class="ws-switcher-label" for="ws-select">Çalışma Alanı</label>
+          <a class="ws-new-link" routerLink="/workspaces/create" (click)="onNavClick()" title="Yeni Workspace">
+            + Yeni
+          </a>
+        </div>
         <select
           id="ws-select"
           class="ws-select"
@@ -156,7 +161,7 @@
 
   <!-- Alt Kullanıcı & Kapsam Rolü Kartı -->
   <div class="sidebar-footer">
-    <div class="user-card">
+    <a class="user-card" routerLink="/profile" (click)="onNavClick()">
       <span
         class="user-avatar"
         [style.background-color]="auth.currentUser().avatarColor ?? '#4f46e5'"
@@ -170,6 +175,6 @@
           <span class="user-role">{{ permissions.activeRoleLabel() }}</span>
         </div>
       }
-    </div>
+    </a>
   </div>
 </aside>

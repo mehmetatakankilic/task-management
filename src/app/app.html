@@ -1,1 +1,15 @@
 <router-outlet />
+<app-confirm-dialog />
+
+@if (apiError.lastError(); as err) {
+  <div class="api-error-toast" role="alert">
+    <lucide-icon [img]="alertIcon" [size]="16"></lucide-icon>
+    <div class="toast-body">
+      <strong>{{ err.code }} ({{ err.status }})</strong>
+      <span>{{ err.message }}</span>
+    </div>
+    <button type="button" class="toast-close" (click)="apiError.dismiss()" aria-label="Kapat">
+      <lucide-icon [img]="closeIcon" [size]="15"></lucide-icon>
+    </button>
+  </div>
+}

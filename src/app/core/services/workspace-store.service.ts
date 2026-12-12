@@ -395,6 +395,257 @@ export class WorkspaceStoreService {
     );
   }
 
+  /** Sahiplik devri (OWNER -> hedef aktif üye) */
+  transferWorkspaceOwnership(
+    workspaceId: string,
+    targetUserId: string
+  ): { ok: boolean; error?: string } {
+    const uid = this.auth.currentUser().id;
+    if (this.getWorkspaceRole(workspaceId, uid) !== WorkspaceRole.OWNER) {
+      return { ok: false, error: 'Sahiplik devri yalnızca mevcut Workspace Sahibi tarafından yapılabilir.' };
+    }
+    if (targetUserId === uid) {
+      return { ok: false, error: 'Zaten bu Workspace’in sahibisiniz.' };
+    }
+    const targetMember = this.workspaceMembers().find(
+      (wm) =>
+        wm.workspaceId === workspaceId &&
+        wm.userId === targetUserId &&
+        wm.status === MembershipStatus.ACTIVE
+    );
+    if (!targetMember) {
+      return { ok: false, error: 'Hedef kullanıcı aktif Workspace üyesi değil.' };
+    }
+
+    const now = new Date().toISOString();
+    this.workspaceMembers.update((list) =>
+      list.map((wm) => {
+        if (wm.workspaceId !== workspaceId || wm.status !== MembershipStatus.ACTIVE) return wm;
+        if (wm.userId === uid) return { ...wm, role: WorkspaceRole.ADMIN };
+        if (wm.userId === targetUserId) return { ...wm, role: WorkspaceRole.OWNER };
+        return wm;
+      })
+    );
+    this.workspaces.update((list) =>
+      list.map((w) => (w.id === workspaceId ? { ...w, ownerId: targetUserId, updatedAt: now } : w))
+    );
+    this.logActivity(
+      AuditScope.WORKSPACE,
+      workspaceId,
+      null,
+      null,
+      'WORKSPACE_OWNERSHIP_TRANSFERRED',
+      'WORKSPACE',
+      workspaceId,
+      `Workspace sahipliğini ${this.getUserById(targetUserId)?.fullName ?? targetUserId} kullanıcısına devretti.`
+    );
+    return { ok: true };
+  }
+
+  /** Workspace'ten ayrılma (son OWNER engellenir; proje üyelikleri de REMOVED olur — ST-10) */
+  leaveWorkspace(workspaceId: string): { ok: boolean; error?: string } {
+    const uid = this.auth.currentUser().id;
+    const role = this.getWorkspaceRole(workspaceId, uid);
+    if (!role) return { ok: false, error: 'Bu Workspace’in üyesi değilsiniz.' };
+    if (role === WorkspaceRole.OWNER) {
+      const ownerCount = this.workspaceMembers().filter(
+        (wm) =>
+          wm.workspaceId === workspaceId &&
+          wm.status === MembershipStatus.ACTIVE &&
+          wm.role === WorkspaceRole.OWNER
+      ).length;
+      if (ownerCount <= 1) {
+        return {
+          ok: false,
+          error: 'Son Workspace Sahibi ayrılmadan önce sahipliği başka bir üyeye devretmelidir.',
+        };
+      }
+    }
+
+    const now = new Date().toISOString();
+    this.workspaceMembers.update((list) =>
+      list.map((wm) =>
+        wm.workspaceId === workspaceId && wm.userId === uid && wm.status === MembershipStatus.ACTIVE
+          ? { ...wm, status: MembershipStatus.REMOVED, removedAt: now }
+          : wm
+      )
+    );
+    this.projectMembers.update((list) =>
+      list.map((pm) =>
+        pm.workspaceId === workspaceId && pm.userId === uid && pm.status === MembershipStatus.ACTIVE
+          ? { ...pm, status: MembershipStatus.REMOVED, removedAt: now }
+          : pm
+      )
+    );
+    return { ok: true };
+  }
+
+  /* ================= Invitations (docs/08 SM-G02, docs/12 SD-06/07) ================= */
+
+  getInvitations(workspaceId: string, projectId?: string | null): Invitation[] {
+    return this.invitations().filter((inv) => {
+      if (inv.workspaceId !== workspaceId) return false;
+      if (projectId) return inv.scope === InvitationScope.PROJECT && inv.projectId === projectId;
+      return inv.scope === InvitationScope.WORKSPACE;
+    });
+  }
+
+  issueInvitation(input: {
+    workspaceId: string;
+    projectId: string | null;
+    scope: InvitationScope;
+    email: string;
+    workspaceRole: WorkspaceRole | null;
+    projectRole: ProjectRole | null;
+  }): { ok: boolean; invitation?: Invitation; error?: string } {
+    const email = input.email.trim().toLowerCase();
+    if (!email) return { ok: false, error: 'Geçerli bir e-posta adresi girin.' };
+
+    const inviterWm = this.workspaceMembers().find(
+      (wm) =>
+        wm.workspaceId === input.workspaceId &&
+        wm.userId === this.auth.currentUser().id &&
+        wm.status === MembershipStatus.ACTIVE
+    );
+    const now = new Date();
+    const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const created: Invitation = {
+      id: `inv-${Date.now()}`,
+      workspaceId: input.workspaceId,
+      projectId: input.projectId,
+      scope: input.scope,
+      email,
+      workspaceRole: input.workspaceRole,
+      projectRole: input.projectRole,
+      invitedByMemberId: inviterWm?.id ?? 'wm-1',
+      status: InvitationStatus.PENDING,
+      deliveryStatus: DeliveryStatus.SENT,
+      token: `inv-${Math.random().toString(36).slice(2, 10)}`,
+      expiresAt: expires.toISOString(),
+      createdAt: now.toISOString(),
+      acceptedAt: null,
+      revokedAt: null,
+    };
+    this.invitations.update((list) => [created, ...list]);
+    this.logActivity(
+      input.projectId ? AuditScope.PROJECT : AuditScope.WORKSPACE,
+      input.workspaceId,
+      input.projectId,
+      null,
+      'INVITATION_ISSUED',
+      'INVITATION',
+      created.id,
+      `${email} adresine davet gönderdi.`
+    );
+    return { ok: true, invitation: created };
+  }
+
+  revokeInvitation(invitationId: string): void {
+    const now = new Date().toISOString();
+    this.invitations.update((list) =>
+      list.map((inv) =>
+        inv.id === invitationId && inv.status === InvitationStatus.PENDING
+          ? { ...inv, status: InvitationStatus.REVOKED, revokedAt: now }
+          : inv
+      )
+    );
+  }
+
+  resendInvitation(invitationId: string): Invitation | null {
+    const old = this.invitations().find((i) => i.id === invitationId);
+    if (!old) return null;
+    this.revokeInvitation(invitationId);
+    const res = this.issueInvitation({
+      workspaceId: old.workspaceId,
+      projectId: old.projectId,
+      scope: old.scope,
+      email: old.email,
+      workspaceRole: old.workspaceRole,
+      projectRole: old.projectRole,
+    });
+    return res.invitation ?? null;
+  }
+
+  validateInvitationToken(token: string): { valid: boolean } {
+    const inv = this.invitations().find((i) => i.token === token.trim());
+    if (!inv || inv.status !== InvitationStatus.PENDING) return { valid: false };
+    if (new Date(inv.expiresAt).getTime() < Date.now()) return { valid: false };
+    return { valid: true };
+  }
+
+  acceptInvitation(token: string): {
+    ok: boolean;
+    workspaceId?: string;
+    projectId?: string | null;
+    error?: string;
+  } {
+    const inv = this.invitations().find((i) => i.token === token.trim());
+    if (!inv || inv.status !== InvitationStatus.PENDING) {
+      return { ok: false, error: 'Davet geçersiz, iptal edilmiş veya daha önce kullanılmış.' };
+    }
+    if (new Date(inv.expiresAt).getTime() < Date.now()) {
+      return { ok: false, error: 'Davetin süresi dolmuş.' };
+    }
+    const user = this.auth.currentUser();
+    if (user.status !== AccountStatus.ACTIVE) {
+      return { ok: false, error: 'Daveti kabul etmek için hesabınızın doğrulanmış ve aktif olması gerekir.' };
+    }
+
+    const now = new Date().toISOString();
+    // Workspace membership idempotent ensure
+    let wm = this.workspaceMembers().find(
+      (m) =>
+        m.workspaceId === inv.workspaceId &&
+        m.userId === user.id &&
+        m.status === MembershipStatus.ACTIVE
+    );
+    if (!wm) {
+      wm = {
+        id: `wm-${Date.now()}`,
+        workspaceId: inv.workspaceId,
+        userId: user.id,
+        role: inv.workspaceRole ?? WorkspaceRole.MEMBER,
+        status: MembershipStatus.ACTIVE,
+        joinedAt: now,
+        removedAt: null,
+      };
+      this.workspaceMembers.update((list) => [...list, wm!]);
+    }
+
+    // Project membership if project-scoped
+    if (inv.scope === InvitationScope.PROJECT && inv.projectId && inv.projectRole) {
+      const existingPm = this.projectMembers().find(
+        (m) =>
+          m.projectId === inv.projectId &&
+          m.userId === user.id &&
+          m.status === MembershipStatus.ACTIVE
+      );
+      if (!existingPm) {
+        this.projectMembers.update((list) => [
+          ...list,
+          {
+            id: `pm-${Date.now()}`,
+            workspaceId: inv.workspaceId,
+            projectId: inv.projectId!,
+            workspaceMemberId: wm!.id,
+            userId: user.id,
+            role: inv.projectRole!,
+            status: MembershipStatus.ACTIVE,
+            joinedAt: now,
+            removedAt: null,
+          },
+        ]);
+      }
+    }
+
+    this.invitations.update((list) =>
+      list.map((i) =>
+        i.id === inv.id ? { ...i, status: InvitationStatus.ACCEPTED, acceptedAt: now } : i
+      )
+    );
+    return { ok: true, workspaceId: inv.workspaceId, projectId: inv.projectId };
+  }
+
   suspendAccount(userId: string, reason: string): void {
     const now = new Date().toISOString();
     this.users.update((list) =>

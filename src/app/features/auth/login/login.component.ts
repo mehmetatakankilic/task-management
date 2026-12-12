@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ArrowRight, Layers, LucideAngularModule } from 'lucide-angular';
 import { AuthService } from '../../../core/services/auth.service';
 import { WorkspaceStoreService } from '../../../core/services/workspace-store.service';
@@ -8,7 +8,7 @@ import { WorkspaceStoreService } from '../../../core/services/workspace-store.se
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [ReactiveFormsModule, LucideAngularModule],
+  imports: [ReactiveFormsModule, RouterLink, LucideAngularModule],
   template: `
     <div class="card login-card">
       <div class="login-brand">
@@ -36,6 +36,12 @@ import { WorkspaceStoreService } from '../../../core/services/workspace-store.se
           <span>Giriş Yap</span>
           <lucide-icon [img]="arrowIcon" [size]="15"></lucide-icon>
         </button>
+
+        <div class="auth-links-row">
+          <a routerLink="/register">Hesap Oluştur</a>
+          <a routerLink="/forgot-password">Şifremi Unuttum</a>
+          <a routerLink="/invitations/accept">Davet Kodu</a>
+        </div>
       </form>
 
       <div class="demo-section">
@@ -99,6 +105,13 @@ import { WorkspaceStoreService } from '../../../core/services/workspace-store.se
       }
     }
     .submit-btn { width: 100%; height: 38px; }
+    .auth-links-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      a { color: var(--color-primary); font-weight: 500; &:hover { text-decoration: underline; } }
+    }
     .demo-section { padding-top: 14px; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 9px; }
     .demo-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
     .demo-users { display: flex; flex-direction: column; gap: 6px; }

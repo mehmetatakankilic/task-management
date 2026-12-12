@@ -15,6 +15,7 @@ import {
   ListTodo,
   LucideAngularModule,
   LucideIconData,
+  MailPlus,
   Plus,
   Settings,
   Shield,
@@ -120,11 +121,18 @@ export class SidebarComponent {
       }
 
       if (hasContent || this.permissions.canManageProjectMembers(projId)) {
-        items.push({
-          label: 'Üyeler',
-          route: ['/workspaces', wsId, 'projects', projId, 'members'],
-          icon: Users,
-        });
+        items.push(
+          {
+            label: 'Üyeler',
+            route: ['/workspaces', wsId, 'projects', projId, 'members'],
+            icon: Users,
+          },
+          {
+            label: 'Davetler',
+            route: ['/workspaces', wsId, 'projects', projId, 'invitations'],
+            icon: MailPlus,
+          }
+        );
       }
 
       if (hasContent && this.permissions.canApproveTask(projId)) {
@@ -152,9 +160,23 @@ export class SidebarComponent {
     const wsItems: NavItem[] = [
       { label: 'Genel Bakış', route: ['/workspaces', wsId, 'dashboard'], icon: LayoutDashboard },
       { label: 'Projeler', route: ['/workspaces', wsId, 'projects'], icon: FolderKanban },
+      { label: 'Tüm Görevlerim', route: ['/my-tasks'], icon: CheckSquare },
       { label: 'Üyeler', route: ['/workspaces', wsId, 'members'], icon: Users },
-      { label: 'Aktivite Geçmişi', route: ['/workspaces', wsId, 'activity'], icon: Activity },
     ];
+
+    if (this.permissions.canManageWorkspaceMembers(wsId)) {
+      wsItems.push({
+        label: 'Davetler',
+        route: ['/workspaces', wsId, 'invitations'],
+        icon: MailPlus,
+      });
+    }
+
+    wsItems.push({
+      label: 'Aktivite Geçmişi',
+      route: ['/workspaces', wsId, 'activity'],
+      icon: Activity,
+    });
 
     if (this.permissions.canManageWorkspaceSettings(wsId)) {
       wsItems.push({

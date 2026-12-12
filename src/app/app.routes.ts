@@ -5,10 +5,9 @@ import { AuthLayoutComponent } from './layout/auth-layout/auth-layout.component'
 import { PlatformLayoutComponent } from './layouts/platform-layout/platform-layout.component';
 import { ProjectLayoutComponent } from './layouts/project-layout/project-layout.component';
 import { WorkspaceLayoutComponent } from './layouts/workspace-layout/workspace-layout.component';
-import { PagePlaceholderComponent } from './shared/components/page-placeholder/page-placeholder.component';
 
 export const routes: Routes = [
-  /* ================= Auth Scope ================= */
+  /* ================= Auth & Public Scope ================= */
   {
     path: 'login',
     component: AuthLayoutComponent,
@@ -27,12 +26,65 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        component: PagePlaceholderComponent,
-        data: {
-          title: 'Kayıt Ol',
-          phase: 'Sıradaki Adım — Kayıt & Davet',
-          description: 'Yeni hesap oluşturma ve ilk Workspace kurulumu ekranı.',
-        },
+        loadComponent: () =>
+          import('./features/auth/register/register.component').then((m) => m.RegisterComponent),
+        data: { title: 'Kayıt Ol' },
+      },
+    ],
+  },
+  {
+    path: 'verify-email',
+    component: AuthLayoutComponent,
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/auth/verify-email/verify-email.component').then(
+            (m) => m.VerifyEmailComponent
+          ),
+        data: { title: 'E-posta Doğrulama' },
+      },
+    ],
+  },
+  {
+    path: 'forgot-password',
+    component: AuthLayoutComponent,
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/auth/forgot-password/forgot-password.component').then(
+            (m) => m.ForgotPasswordComponent
+          ),
+        data: { title: 'Şifre Sıfırlama', resetMode: false },
+      },
+    ],
+  },
+  {
+    path: 'reset-password',
+    component: AuthLayoutComponent,
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/auth/forgot-password/forgot-password.component').then(
+            (m) => m.ForgotPasswordComponent
+          ),
+        data: { title: 'Yeni Şifre Belirle', resetMode: true },
+      },
+    ],
+  },
+  {
+    path: 'invitations/accept',
+    component: AuthLayoutComponent,
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/auth/accept-invitation/accept-invitation.component').then(
+            (m) => m.AcceptInvitationComponent
+          ),
+        data: { title: 'Davet Kabulü' },
       },
     ],
   },
@@ -42,12 +94,56 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        component: PagePlaceholderComponent,
-        data: {
-          title: 'Davet Kabulü',
-          phase: 'Sıradaki Adım — Workspace Daveti',
-          description: 'Davet linkiyle Workspace üyeliğini onaylama ekranı.',
-        },
+        loadComponent: () =>
+          import('./features/auth/accept-invitation/accept-invitation.component').then(
+            (m) => m.AcceptInvitationComponent
+          ),
+        data: { title: 'Davet Kabulü' },
+      },
+    ],
+  },
+
+  /* ================= Personal Scope (Cross-Workspace) ================= */
+  {
+    path: 'profile',
+    component: WorkspaceLayoutComponent,
+    canActivate: [authGuard],
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/profile/profile.component').then((m) => m.ProfileComponent),
+        data: { title: 'Profilim', subtitle: 'Hesap ve Üyelikler' },
+      },
+    ],
+  },
+  {
+    path: 'my-tasks',
+    component: WorkspaceLayoutComponent,
+    canActivate: [authGuard],
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/tasks/pages/global-my-tasks.component').then(
+            (m) => m.GlobalMyTasksComponent
+          ),
+        data: { title: 'Tüm Görevlerim', subtitle: 'Tüm Çalışma Alanları' },
+      },
+    ],
+  },
+  {
+    path: 'workspaces/create',
+    component: WorkspaceLayoutComponent,
+    canActivate: [authGuard],
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/workspace/create/workspace-create.component').then(
+            (m) => m.WorkspaceCreateComponent
+          ),
+        data: { title: 'Yeni Workspace', subtitle: 'Çalışma Alanı Oluştur' },
       },
     ],
   },
@@ -78,13 +174,15 @@ export const routes: Routes = [
       {
         path: 'users',
         loadComponent: () =>
-          import('./features/members/members.component').then((m) => m.MembersComponent),
-        data: { title: 'Platform Kullanıcıları', subtitle: 'Hesap Yönetimi' },
+          import('./features/platform/platform-accounts.component').then(
+            (m) => m.PlatformAccountsComponent
+          ),
+        data: { title: 'Platform Hesapları', subtitle: 'Askıya Alma & Geri Yükleme' },
       },
     ],
   },
 
-  /* ================= Project Scope (Nested under Workspace) ================= */
+  /* ================= Project Scope ================= */
   {
     path: 'workspaces/:workspaceId/projects/:projectId',
     component: ProjectLayoutComponent,
@@ -138,6 +236,14 @@ export const routes: Routes = [
             (m) => m.ProjectMembersComponent
           ),
         data: { title: 'Proje Üyeleri', subtitle: 'Proje Rolleri' },
+      },
+      {
+        path: 'invitations',
+        loadComponent: () =>
+          import('./features/invitations/invitations.component').then(
+            (m) => m.InvitationsComponent
+          ),
+        data: { title: 'Proje Davetleri', subtitle: 'Davet Yönetimi' },
       },
       {
         path: 'reviews',
@@ -194,6 +300,14 @@ export const routes: Routes = [
         data: { title: 'Üyeler', subtitle: 'Workspace Üyeliği' },
       },
       {
+        path: 'invitations',
+        loadComponent: () =>
+          import('./features/invitations/invitations.component').then(
+            (m) => m.InvitationsComponent
+          ),
+        data: { title: 'Davetler', subtitle: 'Workspace Davet Yönetimi' },
+      },
+      {
         path: 'activity',
         loadComponent: () =>
           import('./features/admin/activity-logs/activity-logs.component').then(
@@ -203,13 +317,11 @@ export const routes: Routes = [
       },
       {
         path: 'settings',
-        component: PagePlaceholderComponent,
-        data: {
-          title: 'Workspace Ayarları',
-          subtitle: 'Çalışma Alanı Yapılandırması',
-          phase: 'Workspace Yönetimi',
-          description: 'Workspace adı, slug, davet politikaları ve genel ayarlar.',
-        },
+        loadComponent: () =>
+          import('./features/workspace/settings/workspace-settings.component').then(
+            (m) => m.WorkspaceSettingsComponent
+          ),
+        data: { title: 'Workspace Ayarları', subtitle: 'Çalışma Alanı Yapılandırması' },
       },
     ],
   },
