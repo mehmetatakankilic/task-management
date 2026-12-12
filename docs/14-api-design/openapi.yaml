@@ -1,0 +1,5729 @@
+openapi: 3.1.0
+info:
+  title: Task Management API
+  version: 0.1.0
+  description: 14 API tasarımı; MVP sözleşme taslağı. Gerçek sunucu henüz geliştirilmedi.
+servers:
+- url: /api/v1
+  description: Same-origin API base
+tags:
+- name: Auth
+- name: Workspace
+- name: Project
+- name: Invitation
+- name: Task
+- name: Review
+- name: Audit
+- name: Platform
+paths:
+  /auth/csrf:
+    get:
+      tags:
+      - Auth
+      summary: CSRF bootstrap
+      operationId: getCsrf
+      description: 'Anonim veya oturum bağlamına bağlı token; no-store, anonim bağlam cookie ile kurulur. İzin: PUBLIC. Korunan
+        işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security: []
+      x-permission: PUBLIC
+      x-functional-requirements: []
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfToken'
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: Anonim istemcide __Host-csrf-context bağlam cookie; authenticated olsa session değişmez.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /auth/register:
+    post:
+      tags:
+      - Auth
+      summary: Hesap kaydı
+      operationId: register
+      description: 'Genel yanıt; doğrulama maili commit sonrası. Mevcut hesabı ifşa etmez. İzin: ACCOUNT_REGISTER. Korunan işlemlerde
+        FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - AnonymousContext: []
+        CsrfHeader: []
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: ACCOUNT_REGISTER
+      x-functional-requirements:
+      - FR-001
+      - FR-044
+      responses:
+        '202':
+          description: Talep alındı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+  /auth/verify-email:
+    post:
+      tags:
+      - Auth
+      summary: E-posta doğrula
+      operationId: verifyEmail
+      description: 'Token tek kullanımlık; ACTIVE geçişi. İzin: EMAIL_VERIFY. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - AnonymousContext: []
+        CsrfHeader: []
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: EMAIL_VERIFY
+      x-functional-requirements:
+      - FR-002
+      - FR-044
+      responses:
+        '204':
+          description: Başarılı, response body yok
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+  /auth/verification/resend:
+    post:
+      tags:
+      - Auth
+      summary: Doğrulama yeniden gönder
+      operationId: resendVerification
+      description: 'Genel yanıt; eski kullanılabilir token iptal. İzin: EMAIL_VERIFY. Korunan işlemlerde FR-026; kritik mutasyonlarda
+        FR-044.'
+      security:
+      - AnonymousContext: []
+        CsrfHeader: []
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: EMAIL_VERIFY
+      x-functional-requirements:
+      - FR-002
+      - FR-044
+      responses:
+        '202':
+          description: Talep alındı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+  /auth/login:
+    post:
+      tags:
+      - Auth
+      summary: Giriş
+      operationId: login
+      description: 'Sadece ACTIVE hesap; Set-Cookie, yeni CSRF bootstrap gerekir. İzin: ACCOUNT_LOGIN. Korunan işlemlerde FR-026;
+        kritik mutasyonlarda FR-044.'
+      security:
+      - AnonymousContext: []
+        CsrfHeader: []
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: ACCOUNT_LOGIN
+      x-functional-requirements:
+      - FR-003
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionView'
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: __Host-session; HttpOnly; Secure; SameSite=Lax; Path=/
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+  /auth/session:
+    get:
+      tags:
+      - Auth
+      summary: Geçerli oturum
+      operationId: getSession
+      description: 'İzin: ACTIVE_SESSION. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: ACTIVE_SESSION
+      x-functional-requirements:
+      - FR-003
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionView'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /auth/logout:
+    post:
+      tags:
+      - Auth
+      summary: Çıkış
+      operationId: logout
+      description: 'Kendi oturumunu iptal et, cookie temizle. Sonra anonim CSRF bootstrap. İzin: ACCOUNT_LOGOUT. Korunan işlemlerde
+        FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: ACCOUNT_LOGOUT
+      x-functional-requirements:
+      - FR-004
+      - FR-026
+      - FR-044
+      responses:
+        '204':
+          description: Başarılı, response body yok
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: Oturum cookie silinir.
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /auth/password-reset/request:
+    post:
+      tags:
+      - Auth
+      summary: Şifre sıfırlama iste
+      operationId: requestPasswordReset
+      description: 'Hesap varlığını ifşa etmeyen genel yanıt. İzin: PASSWORD_RESET. Korunan işlemlerde FR-026; kritik mutasyonlarda
+        FR-044.'
+      security:
+      - AnonymousContext: []
+        CsrfHeader: []
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: PASSWORD_RESET
+      x-functional-requirements:
+      - FR-005
+      - FR-044
+      responses:
+        '202':
+          description: Talep alındı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+  /auth/password-reset/confirm:
+    post:
+      tags:
+      - Auth
+      summary: Şifre sıfırla
+      operationId: confirmPasswordReset
+      description: 'Token tüketimi, parola hash ve oturum iptali atomik. İzin: PASSWORD_RESET. Korunan işlemlerde FR-026; kritik
+        mutasyonlarda FR-044.'
+      security:
+      - AnonymousContext: []
+        CsrfHeader: []
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: PASSWORD_RESET
+      x-functional-requirements:
+      - FR-005
+      - FR-044
+      responses:
+        '204':
+          description: Başarılı, response body yok
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+  /me:
+    get:
+      tags:
+      - Auth
+      summary: Kendi profili
+      operationId: getProfile
+      description: 'İzin: ACTIVE_SESSION. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: ACTIVE_SESSION
+      x-functional-requirements:
+      - FR-006
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+    patch:
+      tags:
+      - Auth
+      summary: Kendi profilini düzenle
+      operationId: updateProfile
+      description: 'İzin: PROFILE_UPDATE. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: PROFILE_UPDATE
+      x-functional-requirements:
+      - FR-006
+      - FR-026
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdate'
+  /workspaces:
+    get:
+      tags:
+      - Workspace
+      summary: Erişilebilir Workspace listesi
+      operationId: listWorkspaces
+      description: 'İzin: WORKSPACE_LIST. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: WORKSPACE_LIST
+      x-functional-requirements:
+      - FR-008
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceViewPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Sıfır tabanlı sayfa
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+        description: Sayfa boyutu
+    post:
+      tags:
+      - Workspace
+      summary: Workspace oluştur
+      operationId: createWorkspace
+      description: 'Oluşturan OWNER; settings ile atomik. İzin: WORKSPACE_CREATE. Korunan işlemlerde FR-026; kritik mutasyonlarda
+        FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: WORKSPACE_CREATE
+      x-functional-requirements:
+      - FR-007
+      - FR-026
+      - FR-044
+      responses:
+        '201':
+          description: Oluşturuldu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceView'
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri-reference
+              description: Oluşturulan kaynak yolu
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceCreate'
+  /workspaces/{workspaceId}:
+    get:
+      tags:
+      - Workspace
+      summary: Workspace detayı
+      operationId: getWorkspace
+      description: 'İzin: WORKSPACE_VIEW. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: WORKSPACE_VIEW
+      x-functional-requirements:
+      - FR-008
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceView'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /workspaces/{workspaceId}/settings:
+    get:
+      tags:
+      - Workspace
+      summary: Workspace ayarları
+      operationId: getWorkspaceSettings
+      description: 'İzin: WORKSPACE_SETTINGS_UPDATE. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: WORKSPACE_SETTINGS_UPDATE
+      x-functional-requirements:
+      - FR-009
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceSettings'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+      - Workspace
+      summary: Workspace ayarlarını değiştir
+      operationId: updateWorkspaceSettings
+      description: 'İzin: WORKSPACE_SETTINGS_UPDATE. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: WORKSPACE_SETTINGS_UPDATE
+      x-functional-requirements:
+      - FR-009
+      - FR-026
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceSettings'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceSettingsPatch'
+  /workspaces/{workspaceId}/members:
+    get:
+      tags:
+      - Workspace
+      summary: Üye yönetim listesi
+      operationId: listWorkspaceMembers
+      description: 'İzin: WORKSPACE_MEMBERS_MANAGE. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: WORKSPACE_MEMBERS_MANAGE
+      x-functional-requirements:
+      - FR-010
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceMemberPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Sıfır tabanlı sayfa
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+        description: Sayfa boyutu
+  /workspaces/{workspaceId}/members/{workspaceMemberId}/role:
+    patch:
+      tags:
+      - Workspace
+      summary: Workspace rol değişikliği
+      operationId: changeWorkspaceRole
+      description: 'Kendi yükseltme, OWNER doğrudan atama ve ADMIN sınırları yasak. İzin: WORKSPACE_MEMBERS_MANAGE. Korunan işlemlerde
+        FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: WORKSPACE_MEMBERS_MANAGE
+      x-functional-requirements:
+      - FR-010
+      - FR-026
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkspaceMember'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: workspaceMemberId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceRoleChange'
+  /workspaces/{workspaceId}/ownership-transfer:
+    post:
+      tags:
+      - Workspace
+      summary: Sahiplik devri
+      operationId: transferOwnership
+      description: 'Hedef aktif üye; eski OWNER rolü ADMIN önerisi; son OWNER korunur. İzin: WORKSPACE_OWNERSHIP_TRANSFER. Korunan
+        işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: WORKSPACE_OWNERSHIP_TRANSFER
+      x-functional-requirements:
+      - FR-011
+      - FR-026
+      - FR-044
+      responses:
+        '204':
+          description: Başarılı, response body yok
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnershipTransfer'
+  /workspaces/{workspaceId}/members/{workspaceMemberId}:
+    delete:
+      tags:
+      - Workspace
+      summary: Workspace üyesi çıkar
+      operationId: removeWorkspaceMember
+      description: 'Soft remove, bağlı proje üyelikleri sona erer. Açık görevler ve son sahip/admin kuralları. İzin: WORKSPACE_MEMBER_REMOVE.
+        Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: WORKSPACE_MEMBER_REMOVE
+      x-functional-requirements:
+      - FR-012
+      - FR-026
+      - FR-044
+      responses:
+        '204':
+          description: Başarılı, response body yok
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: workspaceMemberId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /workspaces/{workspaceId}/leave:
+    post:
+      tags:
+      - Workspace
+      summary: Workspace ayrıl
+      operationId: leaveWorkspace
+      description: 'Kendi üyeliği; son OWNER ayrılmaz. İzin: WORKSPACE_LEAVE. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: WORKSPACE_LEAVE
+      x-functional-requirements:
+      - FR-012
+      - FR-026
+      - FR-044
+      responses:
+        '204':
+          description: Başarılı, response body yok
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /workspaces/{workspaceId}/projects:
+    get:
+      tags:
+      - Project
+      summary: Proje listesi / yönetim metadata
+      operationId: listProjects
+      description: 'ProjectSummary içerik döndürmez; contentAccessible doğruysa detay açılır. İzin: PROJECT_VIEW veya PROJECT_METADATA_LIST.
+        Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: PROJECT_VIEW veya PROJECT_METADATA_LIST
+      x-functional-requirements:
+      - FR-020
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectSummaryPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Sıfır tabanlı sayfa
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+        description: Sayfa boyutu
+    post:
+      tags:
+      - Project
+      summary: Proje oluştur
+      operationId: createProject
+      description: 'İlk PROJECT_ADMIN aktif Workspace üyesi; personalProfile yalnız oluşturucu ilk admin ise. İzin: PROJECT_CREATE.
+        Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: PROJECT_CREATE
+      x-functional-requirements:
+      - FR-019
+      - FR-026
+      - FR-044
+      responses:
+        '201':
+          description: Oluşturuldu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectSummary'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectCreate'
+  /workspaces/{workspaceId}/projects/{projectId}:
+    get:
+      tags:
+      - Project
+      summary: Özel proje detayı
+      operationId: getProject
+      description: 'İzin: PROJECT_VIEW. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: PROJECT_VIEW
+      x-functional-requirements:
+      - FR-020
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectDetail'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+      - Project
+      summary: Proje metadata değişikliği
+      operationId: updateProject
+      description: 'İzin: PROJECT_SETTINGS_UPDATE. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: PROJECT_SETTINGS_UPDATE
+      x-functional-requirements:
+      - FR-024
+      - FR-026
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectDetail'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectMetadataPatch'
+  /workspaces/{workspaceId}/projects/{projectId}/settings:
+    get:
+      tags:
+      - Project
+      summary: Proje ayarları
+      operationId: getProjectSettings
+      description: 'İzin: PROJECT_SETTINGS_UPDATE veya PROJECT_PERMISSIONS_UPDATE. Korunan işlemlerde FR-026; kritik mutasyonlarda
+        FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: PROJECT_SETTINGS_UPDATE veya PROJECT_PERMISSIONS_UPDATE
+      x-functional-requirements:
+      - FR-024
+      - FR-025
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectSettings'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /workspaces/{workspaceId}/projects/{projectId}/settings/workflow:
+    patch:
+      tags:
+      - Project
+      summary: Görev ve teslim politikası
+      operationId: updateWorkflow
+      description: 'Bekleyen inceleme otomatik kapanmaz. İzin: PROJECT_SETTINGS_UPDATE. Korunan işlemlerde FR-026; kritik mutasyonlarda
+        FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: PROJECT_SETTINGS_UPDATE
+      x-functional-requirements:
+      - FR-024
+      - FR-026
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectSettings'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectWorkflowPatch'
+  /workspaces/{workspaceId}/projects/{projectId}/settings/permissions:
+    patch:
+      tags:
+      - Project
+      summary: Proje izin politikası
+      operationId: updatePermissions
+      description: 'Yalnız izinli boolean ayarlar; güvenlik sınırları değişmez. İzin: PROJECT_PERMISSIONS_UPDATE. Korunan işlemlerde
+        FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: PROJECT_PERMISSIONS_UPDATE
+      x-functional-requirements:
+      - FR-025
+      - FR-026
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectSettings'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectPermissionsPatch'
+  /workspaces/{workspaceId}/projects/{projectId}/members:
+    get:
+      tags:
+      - Project
+      summary: Proje üye yönetim listesi
+      operationId: listProjectMembers
+      description: 'Explicit yönetim kapsamı da geçerli; minimum üye kimlikleri. İzin: PROJECT_MEMBER_ADD veya PROJECT_MEMBER_ROLE_UPDATE
+        veya PROJECT_MEMBER_REMOVE. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: PROJECT_MEMBER_ADD veya PROJECT_MEMBER_ROLE_UPDATE veya PROJECT_MEMBER_REMOVE
+      x-functional-requirements:
+      - FR-021
+      - FR-022
+      - FR-023
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectMemberPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Sıfır tabanlı sayfa
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+        description: Sayfa boyutu
+    post:
+      tags:
+      - Project
+      summary: Mevcut Workspace üyesini ekle
+      operationId: addProjectMember
+      description: 'Güncel role grant sınırı ve aktif Workspace üyeliği. İzin: PROJECT_MEMBER_ADD. Korunan işlemlerde FR-026; kritik
+        mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: PROJECT_MEMBER_ADD
+      x-functional-requirements:
+      - FR-021
+      - FR-026
+      - FR-044
+      responses:
+        '201':
+          description: Oluşturuldu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectMember'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectMemberAdd'
+  /workspaces/{workspaceId}/projects/{projectId}/assignable-members:
+    get:
+      tags:
+      - Project
+      summary: Atanabilir proje üyeleri
+      operationId: listAssignableMembers
+      description: 'İzin: TASK_ASSIGN. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: TASK_ASSIGN
+      x-functional-requirements:
+      - FR-028
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignableMemberPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Sıfır tabanlı sayfa
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+        description: Sayfa boyutu
+  /workspaces/{workspaceId}/projects/{projectId}/members/{projectMemberId}/role:
+    patch:
+      tags:
+      - Project
+      summary: Proje üyesi rol değiştir
+      operationId: changeProjectRole
+      description: 'İzin: PROJECT_MEMBER_ROLE_UPDATE. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: PROJECT_MEMBER_ROLE_UPDATE
+      x-functional-requirements:
+      - FR-022
+      - FR-026
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectMember'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectMemberId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectRoleChange'
+  /workspaces/{workspaceId}/projects/{projectId}/members/{projectMemberId}:
+    delete:
+      tags:
+      - Project
+      summary: Proje üyesi çıkar
+      operationId: removeProjectMember
+      description: 'Diğer projeler etkilenmez; AD-05 ve son admin kontrolü. İzin: PROJECT_MEMBER_REMOVE. Korunan işlemlerde FR-026;
+        kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: PROJECT_MEMBER_REMOVE
+      x-functional-requirements:
+      - FR-023
+      - FR-026
+      - FR-044
+      responses:
+        '204':
+          description: Başarılı, response body yok
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectMemberId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /workspaces/{workspaceId}/projects/{projectId}/leave:
+    post:
+      tags:
+      - Project
+      summary: Projeden ayrıl
+      operationId: leaveProject
+      description: 'İzin: PROJECT_LEAVE. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: PROJECT_LEAVE
+      x-functional-requirements:
+      - FR-023
+      - FR-026
+      - FR-044
+      responses:
+        '204':
+          description: Başarılı, response body yok
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /workspaces/{workspaceId}/invitations:
+    post:
+      tags:
+      - Invitation
+      summary: Workspace daveti
+      operationId: createWorkspaceInvitation
+      description: 'Mail sonucu ayrı deliveryStatus; rol ve dış davet ayarı kontrolü. İzin: WORKSPACE_INVITE. Korunan işlemlerde
+        FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: WORKSPACE_INVITE
+      x-functional-requirements:
+      - FR-013
+      - FR-026
+      - FR-044
+      responses:
+        '201':
+          description: Oluşturuldu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationView'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceInviteRequest'
+    get:
+      tags:
+      - Invitation
+      summary: Workspace davetleri
+      operationId: listWorkspaceInvitations
+      description: 'İzin: WORKSPACE_INVITATION_MANAGE. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: WORKSPACE_INVITATION_MANAGE
+      x-functional-requirements:
+      - FR-018
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationViewPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Sıfır tabanlı sayfa
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+        description: Sayfa boyutu
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - ACCEPTED
+          - EXPIRED
+          - REVOKED
+        description: Davet durumu
+  /workspaces/{workspaceId}/invitations/{invitationId}/revoke:
+    post:
+      tags:
+      - Invitation
+      summary: Workspace davet iptali
+      operationId: revokeWorkspaceInvitation
+      description: 'Yalnız PENDING; ACCEPTED üyeliği silmez. İzin: WORKSPACE_INVITATION_MANAGE. Korunan işlemlerde FR-026; kritik
+        mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: WORKSPACE_INVITATION_MANAGE
+      x-functional-requirements:
+      - FR-016
+      - FR-026
+      - FR-044
+      responses:
+        '204':
+          description: Başarılı, response body yok
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /workspaces/{workspaceId}/invitations/{invitationId}/resend:
+    post:
+      tags:
+      - Invitation
+      summary: Workspace daveti yeniden gönder
+      operationId: resendWorkspaceInvitation
+      description: 'PENDING eski daveti iptal et; EXPIRED terminal kalır; yeni token ve id. İzin: WORKSPACE_INVITATION_MANAGE.
+        Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: WORKSPACE_INVITATION_MANAGE
+      x-functional-requirements:
+      - FR-016
+      - FR-026
+      - FR-044
+      responses:
+        '201':
+          description: Oluşturuldu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationView'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /workspaces/{workspaceId}/projects/{projectId}/invitations:
+    post:
+      tags:
+      - Invitation
+      summary: Proje daveti
+      operationId: createProjectInvitation
+      description: 'Mail sonucu ayrı deliveryStatus; rol ve dış davet ayarı kontrolü. İzin: PROJECT_MEMBER_INVITE. Korunan işlemlerde
+        FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: PROJECT_MEMBER_INVITE
+      x-functional-requirements:
+      - FR-014
+      - FR-026
+      - FR-044
+      responses:
+        '201':
+          description: Oluşturuldu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationView'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectInviteRequest'
+    get:
+      tags:
+      - Invitation
+      summary: Proje davetleri
+      operationId: listProjectInvitations
+      description: 'İzin: PROJECT_INVITATION_MANAGE. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: PROJECT_INVITATION_MANAGE
+      x-functional-requirements:
+      - FR-018
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationViewPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Sıfır tabanlı sayfa
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+        description: Sayfa boyutu
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - ACCEPTED
+          - EXPIRED
+          - REVOKED
+        description: Davet durumu
+  /workspaces/{workspaceId}/projects/{projectId}/invitations/{invitationId}/revoke:
+    post:
+      tags:
+      - Invitation
+      summary: Proje davet iptali
+      operationId: revokeProjectInvitation
+      description: 'Yalnız PENDING; ACCEPTED üyeliği silmez. İzin: PROJECT_INVITATION_MANAGE. Korunan işlemlerde FR-026; kritik
+        mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: PROJECT_INVITATION_MANAGE
+      x-functional-requirements:
+      - FR-016
+      - FR-026
+      - FR-044
+      responses:
+        '204':
+          description: Başarılı, response body yok
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /workspaces/{workspaceId}/projects/{projectId}/invitations/{invitationId}/resend:
+    post:
+      tags:
+      - Invitation
+      summary: Proje daveti yeniden gönder
+      operationId: resendProjectInvitation
+      description: 'PENDING eski daveti iptal et; EXPIRED terminal kalır; yeni token ve id. İzin: PROJECT_INVITATION_MANAGE. Korunan
+        işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: PROJECT_INVITATION_MANAGE
+      x-functional-requirements:
+      - FR-016
+      - FR-026
+      - FR-044
+      responses:
+        '201':
+          description: Oluşturuldu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationView'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /invitations/validate:
+    post:
+      tags:
+      - Invitation
+      summary: Davet geçerlilik kontrolü
+      operationId: validateInvitation
+      description: 'Geçersiz/süresi dolmuş için valid=false, proje/e-posta bilgisi yok; kimliği ifşa etmez. İzin: INVITATION_VALIDATE.
+        Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - AnonymousContext: []
+        CsrfHeader: []
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: INVITATION_VALIDATE
+      x-functional-requirements:
+      - FR-017
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationValidation'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+  /invitations/accept:
+    post:
+      tags:
+      - Invitation
+      summary: Davet kabulü
+      operationId: acceptInvitation
+      description: 'Doğrulanmış eşleşen e-posta, güncel gönderen ve rol; atomik. Aktif rol yükseltmez. İzin: INVITATION_ACCEPT.
+        Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: INVITATION_ACCEPT
+      x-functional-requirements:
+      - FR-015
+      - FR-026
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationAccepted'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+  /workspaces/{workspaceId}/projects/{projectId}/tasks:
+    get:
+      tags:
+      - Task
+      summary: Görev listesi / Kanban
+      operationId: listTasks
+      description: 'Görünürlük kuralı, durum ve filtreler; taskNumber artan kararlı sıralama. İzin: TASK_VIEW. Korunan işlemlerde
+        FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: TASK_VIEW
+      x-functional-requirements:
+      - FR-029
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskSummaryPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Sıfır tabanlı sayfa
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+        description: Sayfa boyutu
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - TODO
+          - IN_PROGRESS
+          - IN_REVIEW
+          - DONE
+        description: Durum; Kanban her sütunu ayrı sorgular
+      - name: assigneeMemberId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Aynı proje üyesi
+      - name: priority
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - LOW
+          - MEDIUM
+          - HIGH
+          - CRITICAL
+        description: Öncelik
+      - name: unassigned
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: Sahipsiz görev filtresi
+    post:
+      tags:
+      - Task
+      summary: Görev oluştur
+      operationId: createTask
+      description: 'TODO, boş sorumlu; ayrı atama komutu. İzin: TASK_CREATE. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: TASK_CREATE
+      x-functional-requirements:
+      - FR-027
+      - FR-026
+      - FR-044
+      responses:
+        '201':
+          description: Oluşturuldu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri-reference
+              description: Oluşturulan kaynak yolu
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreate'
+            example:
+              title: Aile paydaşı frontend geliştirme
+              description: Responsive kartlar ve detay ekranını tamamla.
+              taskType: SOFTWARE
+              priority: HIGH
+              dueDate: '2026-12-20'
+  /workspaces/{workspaceId}/projects/{projectId}/tasks/{taskId}:
+    get:
+      tags:
+      - Task
+      summary: Görev detayı
+      operationId: getTask
+      description: 'İzin: TASK_VIEW. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: TASK_VIEW
+      x-functional-requirements:
+      - FR-029
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /workspaces/{workspaceId}/projects/{projectId}/tasks/{taskId}/metadata:
+    patch:
+      tags:
+      - Task
+      summary: Görev metadata düzenle
+      operationId: updateTaskMetadata
+      description: 'İzin: TASK_UPDATE_METADATA. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: TASK_UPDATE_METADATA
+      x-functional-requirements:
+      - FR-032
+      - FR-026
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskMetadataPatch'
+  /workspaces/{workspaceId}/projects/{projectId}/tasks/{taskId}/assignee:
+    put:
+      tags:
+      - Task
+      summary: Göreve sorumlu ata veya kaldır
+      operationId: assignTask
+      description: 'Yalnız TODO; null havuz. Status değişmez; hedef aktif uygun üye. İzin: TASK_ASSIGN. Korunan işlemlerde FR-026;
+        kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: TASK_ASSIGN
+      x-functional-requirements:
+      - FR-028
+      - FR-026
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskAssignment'
+  /workspaces/{workspaceId}/projects/{projectId}/tasks/{taskId}/claim:
+    post:
+      tags:
+      - Task
+      summary: Görevi üstlen
+      operationId: claimTask
+      description: 'Atanmamış TODO -> kendi IN_PROGRESS; atomik koşullu güncelleme. İzin: TASK_CLAIM. Korunan işlemlerde FR-026;
+        kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: TASK_CLAIM
+      x-functional-requirements:
+      - FR-030
+      - FR-026
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+              example:
+                id: 33333333-3333-4333-8333-333333333333
+                workspaceId: 11111111-1111-4111-8111-111111111111
+                projectId: 22222222-2222-4222-8222-222222222222
+                taskKey: CT-1
+                title: Aile paydaşı frontend geliştirme
+                taskType: SOFTWARE
+                status: IN_PROGRESS
+                priority: HIGH
+                assignee:
+                  id: 44444444-4444-4444-8444-444444444444
+                  fullName: Atakan Kılıç
+                dueDate: '2026-12-20'
+                version: 1
+                description: Responsive kartlar ve detay ekranını tamamla.
+                sourceBranch: null
+                targetBranch: null
+                mergeRequestUrl: null
+                createdBy:
+                  id: 55555555-5555-4555-8555-555555555555
+                  fullName: Proje Yöneticisi
+                createdAt: '2026-12-10T10:00:00Z'
+                updatedAt: '2026-12-10T10:00:00Z'
+                startedAt: '2026-12-10T10:00:00Z'
+                completedAt: null
+                allowedActions:
+                - TASK_TECHNICAL_INFO
+                - TASK_PROGRESS_NOTE
+                - TASK_SUBMIT
+                - TASK_RELEASE_OWN
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionCommand'
+            example:
+              expectedVersion: 0
+  /workspaces/{workspaceId}/projects/{projectId}/tasks/{taskId}/start:
+    post:
+      tags:
+      - Task
+      summary: Atanmış göreve başla
+      operationId: startTask
+      description: 'Kendi atanmış TODO -> IN_PROGRESS. İzin: TASK_START. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: TASK_START
+      x-functional-requirements:
+      - FR-031
+      - FR-026
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionCommand'
+  /workspaces/{workspaceId}/projects/{projectId}/tasks/{taskId}/release:
+    post:
+      tags:
+      - Task
+      summary: Görevi bırak
+      operationId: releaseTask
+      description: 'IN_PROGRESS -> TODO ve assignee null; geçmiş korunur. İzin: TASK_RELEASE_OWN veya TASK_RELEASE_MANAGED. Korunan
+        işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: TASK_RELEASE_OWN veya TASK_RELEASE_MANAGED
+      x-functional-requirements:
+      - FR-035
+      - FR-026
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionCommand'
+  /workspaces/{workspaceId}/projects/{projectId}/tasks/{taskId}/technical-info:
+    put:
+      tags:
+      - Task
+      summary: Branch ve MR bilgisi
+      operationId: updateTechnicalInfo
+      description: 'Kendi SOFTWARE ve IN_PROGRESS; link manuel; null temizler. İzin: TASK_TECHNICAL_INFO. Korunan işlemlerde FR-026;
+        kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: TASK_TECHNICAL_INFO
+      x-functional-requirements:
+      - FR-032
+      - FR-034
+      - FR-026
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetail'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TechnicalInfoUpdate'
+            example:
+              expectedVersion: 1
+              sourceBranch: feature/aile-frontend
+              targetBranch: develop
+              mergeRequestUrl: https://git.example.com/team/platform/merge_requests/42
+  /workspaces/{workspaceId}/projects/{projectId}/tasks/{taskId}/progress-notes:
+    post:
+      tags:
+      - Task
+      summary: İlerleme notu ekle
+      operationId: addProgressNote
+      description: 'Kendi IN_PROGRESS; task version artar. İzin: TASK_PROGRESS_NOTE. Korunan işlemlerde FR-026; kritik mutasyonlarda
+        FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: TASK_PROGRESS_NOTE
+      x-functional-requirements:
+      - FR-033
+      - FR-026
+      - FR-044
+      responses:
+        '201':
+          description: Oluşturuldu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgressNoteCreate'
+    get:
+      tags:
+      - Task
+      summary: İlerleme geçmişi
+      operationId: listProgressNotes
+      description: 'Task görünürlüğü geçerli; notlar tarih sıralı. İzin: TASK_VIEW. Korunan işlemlerde FR-026; kritik mutasyonlarda
+        FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: TASK_VIEW
+      x-functional-requirements:
+      - FR-029
+      - FR-033
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgressNotePage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Sıfır tabanlı sayfa
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+        description: Sayfa boyutu
+  /me/tasks:
+    get:
+      tags:
+      - Task
+      summary: Görevlerim
+      operationId: listMyTasks
+      description: 'İzin: MY_TASKS_VIEW. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: MY_TASKS_VIEW
+      x-functional-requirements:
+      - FR-036
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskSummaryPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Sıfır tabanlı sayfa
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+        description: Sayfa boyutu
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - TODO
+          - IN_PROGRESS
+          - IN_REVIEW
+          - DONE
+        description: Durum
+      - name: workspaceId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Erişilebilir Workspace
+      - name: projectId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Erişilebilir Project
+  /workspaces/{workspaceId}/projects/{projectId}/tasks/{taskId}/submissions:
+    post:
+      tags:
+      - Review
+      summary: Teslim veya yeniden teslim
+      operationId: submitTask
+      description: 'İlk veya sonraki attempt server tarafından belirlenir. Güncel task teknik alanları snapshot. reviewRequired
+        politikası ve not/branch/MR kontrolü. İzin: TASK_SUBMIT veya TASK_RESUBMIT. Korunan işlemlerde FR-026; kritik mutasyonlarda
+        FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: TASK_SUBMIT veya TASK_RESUBMIT
+      x-functional-requirements:
+      - FR-037
+      - FR-041
+      - FR-026
+      - FR-044
+      responses:
+        '201':
+          description: Oluşturuldu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionResult'
+              example:
+                task:
+                  id: 33333333-3333-4333-8333-333333333333
+                  workspaceId: 11111111-1111-4111-8111-111111111111
+                  projectId: 22222222-2222-4222-8222-222222222222
+                  taskKey: CT-1
+                  title: Aile paydaşı frontend geliştirme
+                  taskType: SOFTWARE
+                  status: IN_REVIEW
+                  priority: HIGH
+                  assignee:
+                    id: 44444444-4444-4444-8444-444444444444
+                    fullName: Atakan Kılıç
+                  dueDate: '2026-12-20'
+                  version: 3
+                  description: Responsive kartlar ve detay ekranını tamamla.
+                  sourceBranch: feature/aile-frontend
+                  targetBranch: develop
+                  mergeRequestUrl: https://git.example.com/team/platform/merge_requests/42
+                  createdBy:
+                    id: 55555555-5555-4555-8555-555555555555
+                    fullName: Proje Yöneticisi
+                  createdAt: '2026-12-10T10:00:00Z'
+                  updatedAt: '2026-12-10T10:00:00Z'
+                  startedAt: '2026-12-10T10:00:00Z'
+                  completedAt: null
+                  allowedActions: []
+                submission:
+                  id: 66666666-6666-4666-8666-666666666666
+                  taskId: 33333333-3333-4333-8333-333333333333
+                  attemptNumber: 1
+                  submittedBy:
+                    id: 44444444-4444-4444-8444-444444444444
+                    fullName: Atakan Kılıç
+                  submissionNote: Responsive kartlar tamamlandı. Kontrol için MR hazır.
+                  sourceBranch: feature/aile-frontend
+                  targetBranch: develop
+                  mergeRequestUrl: https://git.example.com/team/platform/merge_requests/42
+                  reviewRequired: true
+                  status: PENDING_REVIEW
+                  submittedAt: '2026-12-10T10:00:00Z'
+                  review: null
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitRequest'
+            example:
+              expectedVersion: 2
+              submissionNote: Responsive kartlar tamamlandı. Kontrol için MR hazır.
+    get:
+      tags:
+      - Review
+      summary: Teslim geçmişi
+      operationId: listSubmissions
+      description: 'Görev görünürlüğü ve aktif üyelik; immutable içerik. İzin: SUBMISSION_HISTORY_VIEW. Korunan işlemlerde FR-026;
+        kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: SUBMISSION_HISTORY_VIEW
+      x-functional-requirements:
+      - FR-042
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionViewPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Sıfır tabanlı sayfa
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+        description: Sayfa boyutu
+  /workspaces/{workspaceId}/projects/{projectId}/reviews:
+    get:
+      tags:
+      - Review
+      summary: İnceleme kuyruğu
+      operationId: listReviewQueue
+      description: 'Yalnız IN_REVIEW + PENDING_REVIEW; kendi teslimi listelenebilse de karar veremez. İzin: REVIEW_QUEUE_VIEW.
+        Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: REVIEW_QUEUE_VIEW
+      x-functional-requirements:
+      - FR-038
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewQueueItemPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Sıfır tabanlı sayfa
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+        description: Sayfa boyutu
+  /workspaces/{workspaceId}/projects/{projectId}/tasks/{taskId}/submissions/{submissionId}/approve:
+    post:
+      tags:
+      - Review
+      summary: Teslimi onayla
+      operationId: approveSubmission
+      description: 'Güncel teslim ve farklı inceleyici hesabı; APPROVED/DONE, tek karar. İzin: TASK_APPROVE. Korunan işlemlerde
+        FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: TASK_APPROVE
+      x-functional-requirements:
+      - FR-039
+      - FR-026
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: submissionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewApprove'
+  /workspaces/{workspaceId}/projects/{projectId}/tasks/{taskId}/submissions/{submissionId}/request-revision:
+    post:
+      tags:
+      - Review
+      summary: Revizyon iste
+      operationId: requestRevision
+      description: 'Gerekçe zorunlu; REVISION_REQUESTED/IN_PROGRESS, sorumlu korunur. İzin: TASK_REQUEST_REVISION. Korunan işlemlerde
+        FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: TASK_REQUEST_REVISION
+      x-functional-requirements:
+      - FR-040
+      - FR-026
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmissionResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: submissionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewRevision'
+            example:
+              expectedVersion: 3
+              feedback: Mobil görünümde kart boşluklarını düzelt.
+  /workspaces/{workspaceId}/audit:
+    get:
+      tags:
+      - Audit
+      summary: Workspace audit
+      operationId: listWorkspaceAudit
+      description: 'Yalnız WORKSPACE kapsamı; özel PROJECT audit içermez. İzin: WORKSPACE_AUDIT_VIEW. Korunan işlemlerde FR-026;
+        kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: WORKSPACE_AUDIT_VIEW
+      x-functional-requirements:
+      - FR-045
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEntryPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Sıfır tabanlı sayfa
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+        description: Sayfa boyutu
+  /workspaces/{workspaceId}/projects/{projectId}/audit:
+    get:
+      tags:
+      - Audit
+      summary: Proje audit
+      operationId: listProjectAudit
+      description: 'İzin: PROJECT_AUDIT_VIEW. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: PROJECT_AUDIT_VIEW
+      x-functional-requirements:
+      - FR-045
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEntryPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Sıfır tabanlı sayfa
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+        description: Sayfa boyutu
+  /platform/overview:
+    get:
+      tags:
+      - Platform
+      summary: Operasyon özeti
+      operationId: platformOverview
+      description: 'İzin: PLATFORM_OPERATIONS_VIEW. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: PLATFORM_OPERATIONS_VIEW
+      x-functional-requirements:
+      - FR-043
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformOverview'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /platform/accounts:
+    get:
+      tags:
+      - Platform
+      summary: Operasyon hesap listesi
+      operationId: listPlatformAccounts
+      description: 'İzin: PLATFORM_OPERATIONS_VIEW. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: PLATFORM_OPERATIONS_VIEW
+      x-functional-requirements:
+      - FR-043
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAccountPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Sıfır tabanlı sayfa
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+        description: Sayfa boyutu
+  /platform/accounts/{userId}/suspend:
+    post:
+      tags:
+      - Platform
+      summary: Hesabı askıya al
+      operationId: suspendAccount
+      description: 'ACTIVE -> SUSPENDED; oturum iptali, audit. İzin: PLATFORM_ACCOUNT_STATUS_MANAGE. Korunan işlemlerde FR-026;
+        kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: PLATFORM_ACCOUNT_STATUS_MANAGE
+      x-functional-requirements:
+      - FR-043
+      - FR-026
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAccount'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuspendAccount'
+  /platform/accounts/{userId}/restore:
+    post:
+      tags:
+      - Platform
+      summary: Hesabı geri aç
+      operationId: restoreAccount
+      description: 'SUSPENDED -> ACTIVE; eski oturumlar aktif edilmez. İzin: PLATFORM_ACCOUNT_STATUS_MANAGE. Korunan işlemlerde
+        FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+        CsrfHeader: []
+      x-permission: PLATFORM_ACCOUNT_STATUS_MANAGE
+      x-functional-requirements:
+      - FR-043
+      - FR-026
+      - FR-044
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformAccount'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /platform/audit:
+    get:
+      tags:
+      - Audit
+      summary: Platform audit
+      operationId: listPlatformAudit
+      description: 'İzin: PLATFORM_AUDIT_VIEW. Korunan işlemlerde FR-026; kritik mutasyonlarda FR-044.'
+      security:
+      - SessionCookie: []
+      x-permission: PLATFORM_AUDIT_VIEW
+      x-functional-requirements:
+      - FR-045
+      - FR-026
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEntryPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Sıfır tabanlı sayfa
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+        description: Sayfa boyutu
+  /workspaces/{workspaceId}/projects/{projectId}/eligible-workspace-members:
+    get:
+      tags:
+      - Project
+      summary: Proje için eklenebilir Workspace üyeleri
+      operationId: listEligibleWorkspaceMembers
+      description: Aktif aynı Workspace üyeleri, hedef projede aktif üyeliği olmayanlar; ad/id dışında veri yok; role grant add
+        sırasında yeniden kontrol.
+      security:
+      - SessionCookie: []
+      x-permission: PROJECT_MEMBER_ADD
+      x-functional-requirements:
+      - FR-021
+      - FR-026
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+        description: Sıfır tabanlı sayfa
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+        description: Sayfa boyutu
+      responses:
+        '200':
+          description: Başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EligibleWorkspaceMemberPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '500':
+          $ref: '#/components/responses/Error500'
+components:
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-session
+      description: Opaque, HttpOnly Secure SameSite=Lax cookie; server hash, active session and account.
+    CsrfHeader:
+      type: apiKey
+      in: header
+      name: X-XSRF-TOKEN
+      description: GET /auth/csrf ile alınan, anonim/oturum bağlamına bağlı değer; auth cookie değildir.
+    AnonymousContext:
+      type: apiKey
+      in: cookie
+      name: __Host-csrf-context
+      description: Kısa süreli anonim bağlam; bootstrap ile oluşturulur, oturum yerine geçmez.
+  schemas:
+    FieldError:
+      type: object
+      additionalProperties: false
+      properties:
+        field:
+          type: string
+          minLength: 1
+          maxLength: 100
+        code:
+          type: string
+          minLength: 1
+          maxLength: 100
+        message:
+          type: string
+          minLength: 1
+          maxLength: 300
+      required:
+      - field
+      - code
+      - message
+    Problem:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          minLength: 1
+          maxLength: 500
+        code:
+          type: string
+          minLength: 1
+          maxLength: 100
+        requestId:
+          type: string
+          minLength: 1
+          maxLength: 100
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+      required:
+      - type
+      - title
+      - status
+      - code
+      - requestId
+    Message:
+      type: object
+      additionalProperties: false
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 300
+      required:
+      - message
+    CsrfToken:
+      type: object
+      additionalProperties: false
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 512
+        headerName:
+          const: X-XSRF-TOKEN
+      required:
+      - token
+      - headerName
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          minLength: 3
+          maxLength: 254
+          format: email
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 160
+        password:
+          type: string
+          minLength: 12
+          maxLength: 128
+          writeOnly: true
+      required:
+      - email
+      - fullName
+      - password
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          minLength: 3
+          maxLength: 254
+          format: email
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+          writeOnly: true
+      required:
+      - email
+      - password
+    EmailRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          minLength: 3
+          maxLength: 254
+          format: email
+      required:
+      - email
+    TokenRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        token:
+          type: string
+          minLength: 32
+          maxLength: 512
+          writeOnly: true
+      required:
+      - token
+    ResetPasswordRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        token:
+          type: string
+          minLength: 32
+          maxLength: 512
+          writeOnly: true
+        newPassword:
+          type: string
+          minLength: 12
+          maxLength: 128
+          writeOnly: true
+      required:
+      - token
+      - newPassword
+    UserProfile:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          minLength: 3
+          maxLength: 254
+          format: email
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 160
+        status:
+          type: string
+          enum:
+          - UNVERIFIED
+          - ACTIVE
+          - SUSPENDED
+        platformRole:
+          type: string
+          enum:
+          - USER
+          - PLATFORM_ADMIN
+        emailVerifiedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+      required:
+      - id
+      - email
+      - fullName
+      - status
+      - platformRole
+      - emailVerifiedAt
+    SessionView:
+      type: object
+      additionalProperties: false
+      properties:
+        user:
+          $ref: '#/components/schemas/UserProfile'
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+      - user
+      - expiresAt
+    ProfileUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 160
+      required:
+      - fullName
+    WorkspaceCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+      required:
+      - name
+    WorkspaceView:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        myRole:
+          type: string
+          enum:
+          - OWNER
+          - ADMIN
+          - MEMBER
+        myMemberId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - name
+      - myRole
+      - myMemberId
+      - createdAt
+    WorkspaceSettings:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        allowExternalProjectInvitations:
+          type: boolean
+      required:
+      - name
+      - allowExternalProjectInvitations
+    WorkspaceSettingsPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        allowExternalProjectInvitations:
+          type: boolean
+      required: []
+      minProperties: 1
+    WorkspaceMember:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 160
+        role:
+          type: string
+          enum:
+          - OWNER
+          - ADMIN
+          - MEMBER
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - REMOVED
+        joinedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - userId
+      - fullName
+      - role
+      - status
+      - joinedAt
+    WorkspaceRoleChange:
+      type: object
+      additionalProperties: false
+      properties:
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - MEMBER
+      required:
+      - role
+    OwnershipTransfer:
+      type: object
+      additionalProperties: false
+      properties:
+        targetWorkspaceMemberId:
+          type: string
+          format: uuid
+      required:
+      - targetWorkspaceMemberId
+    ProjectCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        code:
+          type: string
+          minLength: 2
+          maxLength: 16
+          pattern: ^[A-Z][A-Z0-9]{1,15}$
+        description:
+          type: string
+          minLength: 0
+          maxLength: 10000
+        repositoryUrl:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 2048
+            format: uri
+            pattern: ^https?://
+          - type: 'null'
+        defaultTargetBranch:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 255
+          - type: 'null'
+        initialAdminWorkspaceMemberId:
+          type: string
+          format: uuid
+        personalProfile:
+          type: boolean
+      required:
+      - name
+      - code
+      - initialAdminWorkspaceMemberId
+    ProjectSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspaceId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        code:
+          type: string
+          minLength: 2
+          maxLength: 16
+        myRole:
+          anyOf:
+          - type: string
+            enum:
+            - PROJECT_ADMIN
+            - PROJECT_MANAGER
+            - TECH_LEAD
+            - DEVELOPER
+            - VIEWER
+          - type: 'null'
+        contentAccessible:
+          type: boolean
+      required:
+      - id
+      - workspaceId
+      - name
+      - code
+      - myRole
+      - contentAccessible
+    ProjectDetail:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspaceId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        code:
+          type: string
+          minLength: 2
+          maxLength: 16
+        description:
+          type: string
+          minLength: 0
+          maxLength: 10000
+        repositoryUrl:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 2048
+            format: uri
+            pattern: ^https?://
+          - type: 'null'
+        defaultTargetBranch:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 255
+          - type: 'null'
+        myRole:
+          type: string
+          enum:
+          - PROJECT_ADMIN
+          - PROJECT_MANAGER
+          - TECH_LEAD
+          - DEVELOPER
+          - VIEWER
+      required:
+      - id
+      - workspaceId
+      - name
+      - code
+      - description
+      - repositoryUrl
+      - defaultTargetBranch
+      - myRole
+    ProjectMetadataPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 160
+        description:
+          type: string
+          minLength: 0
+          maxLength: 10000
+        repositoryUrl:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 2048
+            format: uri
+            pattern: ^https?://
+          - type: 'null'
+        defaultTargetBranch:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 255
+          - type: 'null'
+      required: []
+      minProperties: 1
+    ProjectSettings:
+      type: object
+      additionalProperties: false
+      properties:
+        allowManagerInvite:
+          type: boolean
+        allowTechLeadInvite:
+          type: boolean
+        allowManagerAddMember:
+          type: boolean
+        allowTechLeadAddMember:
+          type: boolean
+        allowDeveloperCreateTask:
+          type: boolean
+        allowAdminWork:
+          type: boolean
+        allowManagerWork:
+          type: boolean
+        allowTechLeadWork:
+          type: boolean
+        allowTechLeadReview:
+          type: boolean
+        allowTechLeadAuditView:
+          type: boolean
+        allowDeveloperClaim:
+          type: boolean
+        allowDeveloperRelease:
+          type: boolean
+        allowDeveloperViewOthers:
+          type: boolean
+        requireBranch:
+          type: boolean
+        requireMergeRequest:
+          type: boolean
+        reviewRequired:
+          type: boolean
+        submissionNotesRequired:
+          type: boolean
+      required:
+      - allowManagerInvite
+      - allowTechLeadInvite
+      - allowManagerAddMember
+      - allowTechLeadAddMember
+      - allowDeveloperCreateTask
+      - allowAdminWork
+      - allowManagerWork
+      - allowTechLeadWork
+      - allowTechLeadReview
+      - allowTechLeadAuditView
+      - allowDeveloperClaim
+      - allowDeveloperRelease
+      - allowDeveloperViewOthers
+      - requireBranch
+      - requireMergeRequest
+      - reviewRequired
+      - submissionNotesRequired
+    ProjectPermissionsPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        allowManagerInvite:
+          type: boolean
+        allowTechLeadInvite:
+          type: boolean
+        allowManagerAddMember:
+          type: boolean
+        allowTechLeadAddMember:
+          type: boolean
+        allowDeveloperCreateTask:
+          type: boolean
+        allowAdminWork:
+          type: boolean
+        allowManagerWork:
+          type: boolean
+        allowTechLeadWork:
+          type: boolean
+        allowTechLeadReview:
+          type: boolean
+        allowTechLeadAuditView:
+          type: boolean
+        allowDeveloperClaim:
+          type: boolean
+        allowDeveloperRelease:
+          type: boolean
+        allowDeveloperViewOthers:
+          type: boolean
+      required: []
+      minProperties: 1
+    ProjectWorkflowPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        requireBranch:
+          type: boolean
+        requireMergeRequest:
+          type: boolean
+        reviewRequired:
+          type: boolean
+        submissionNotesRequired:
+          type: boolean
+      required: []
+      minProperties: 1
+    ProjectMember:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspaceMemberId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 160
+        role:
+          type: string
+          enum:
+          - PROJECT_ADMIN
+          - PROJECT_MANAGER
+          - TECH_LEAD
+          - DEVELOPER
+          - VIEWER
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - REMOVED
+        joinedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - workspaceMemberId
+      - userId
+      - fullName
+      - role
+      - status
+      - joinedAt
+    AssignableMember:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 160
+        role:
+          type: string
+          enum:
+          - PROJECT_ADMIN
+          - PROJECT_MANAGER
+          - TECH_LEAD
+          - DEVELOPER
+          - VIEWER
+      required:
+      - id
+      - fullName
+      - role
+    ProjectMemberAdd:
+      type: object
+      additionalProperties: false
+      properties:
+        workspaceMemberId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum:
+          - PROJECT_ADMIN
+          - PROJECT_MANAGER
+          - TECH_LEAD
+          - DEVELOPER
+          - VIEWER
+      required:
+      - workspaceMemberId
+      - role
+    ProjectRoleChange:
+      type: object
+      additionalProperties: false
+      properties:
+        role:
+          type: string
+          enum:
+          - PROJECT_ADMIN
+          - PROJECT_MANAGER
+          - TECH_LEAD
+          - DEVELOPER
+          - VIEWER
+      required:
+      - role
+    WorkspaceInviteRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          minLength: 3
+          maxLength: 254
+          format: email
+        role:
+          type: string
+          enum:
+          - ADMIN
+          - MEMBER
+      required:
+      - email
+      - role
+    ProjectInviteRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          minLength: 3
+          maxLength: 254
+          format: email
+        role:
+          type: string
+          enum:
+          - PROJECT_ADMIN
+          - PROJECT_MANAGER
+          - TECH_LEAD
+          - DEVELOPER
+          - VIEWER
+      required:
+      - email
+      - role
+    InvitationView:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspaceId:
+          type: string
+          format: uuid
+        projectId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        scope:
+          type: string
+          enum:
+          - WORKSPACE
+          - PROJECT
+        email:
+          type: string
+          minLength: 3
+          maxLength: 254
+          format: email
+        workspaceRole:
+          anyOf:
+          - type: string
+            enum:
+            - OWNER
+            - ADMIN
+            - MEMBER
+          - type: 'null'
+        projectRole:
+          anyOf:
+          - type: string
+            enum:
+            - PROJECT_ADMIN
+            - PROJECT_MANAGER
+            - TECH_LEAD
+            - DEVELOPER
+            - VIEWER
+          - type: 'null'
+        status:
+          type: string
+          enum:
+          - PENDING
+          - ACCEPTED
+          - EXPIRED
+          - REVOKED
+        deliveryStatus:
+          type: string
+          enum:
+          - PENDING
+          - SENT
+          - FAILED
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - workspaceId
+      - projectId
+      - scope
+      - email
+      - workspaceRole
+      - projectRole
+      - status
+      - deliveryStatus
+      - expiresAt
+      - createdAt
+    InvitationValidation:
+      type: object
+      additionalProperties: false
+      properties:
+        valid:
+          type: boolean
+      required:
+      - valid
+    InvitationAccepted:
+      type: object
+      additionalProperties: false
+      properties:
+        workspaceId:
+          type: string
+          format: uuid
+        projectId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+      required:
+      - workspaceId
+      - projectId
+    TaskCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          minLength: 1
+          maxLength: 10000
+        taskType:
+          type: string
+          enum:
+          - SOFTWARE
+          - GENERAL
+        priority:
+          type: string
+          enum:
+          - LOW
+          - MEDIUM
+          - HIGH
+          - CRITICAL
+        dueDate:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+      required:
+      - title
+      - description
+      - taskType
+    VersionCommand:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+      required:
+      - expectedVersion
+    TaskAssignment:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+        assigneeMemberId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+      required:
+      - expectedVersion
+      - assigneeMemberId
+    TaskMetadataPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          minLength: 1
+          maxLength: 10000
+        priority:
+          type: string
+          enum:
+          - LOW
+          - MEDIUM
+          - HIGH
+          - CRITICAL
+        dueDate:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+      required:
+      - expectedVersion
+      minProperties: 2
+    TechnicalInfoUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+        sourceBranch:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 255
+          - type: 'null'
+        targetBranch:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 255
+          - type: 'null'
+        mergeRequestUrl:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 2048
+            format: uri
+            pattern: ^https?://
+          - type: 'null'
+      required:
+      - expectedVersion
+      - sourceBranch
+      - targetBranch
+      - mergeRequestUrl
+    ProgressNoteCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+        body:
+          type: string
+          minLength: 1
+          maxLength: 10000
+      required:
+      - expectedVersion
+      - body
+    MemberRef:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 160
+      required:
+      - id
+      - fullName
+    TaskSummary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspaceId:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        taskKey:
+          type: string
+          minLength: 1
+          maxLength: 64
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        taskType:
+          type: string
+          enum:
+          - SOFTWARE
+          - GENERAL
+        status:
+          type: string
+          enum:
+          - TODO
+          - IN_PROGRESS
+          - IN_REVIEW
+          - DONE
+        priority:
+          type: string
+          enum:
+          - LOW
+          - MEDIUM
+          - HIGH
+          - CRITICAL
+        assignee:
+          anyOf:
+          - $ref: '#/components/schemas/MemberRef'
+          - type: 'null'
+        dueDate:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+        version:
+          type: integer
+          minimum: 0
+      required:
+      - id
+      - workspaceId
+      - projectId
+      - taskKey
+      - title
+      - taskType
+      - status
+      - priority
+      - assignee
+      - dueDate
+      - version
+    TaskDetail:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspaceId:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        taskKey:
+          type: string
+          minLength: 1
+          maxLength: 64
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        taskType:
+          type: string
+          enum:
+          - SOFTWARE
+          - GENERAL
+        status:
+          type: string
+          enum:
+          - TODO
+          - IN_PROGRESS
+          - IN_REVIEW
+          - DONE
+        priority:
+          type: string
+          enum:
+          - LOW
+          - MEDIUM
+          - HIGH
+          - CRITICAL
+        assignee:
+          anyOf:
+          - $ref: '#/components/schemas/MemberRef'
+          - type: 'null'
+        dueDate:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+        version:
+          type: integer
+          minimum: 0
+        description:
+          type: string
+          minLength: 1
+          maxLength: 10000
+        sourceBranch:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 255
+          - type: 'null'
+        targetBranch:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 255
+          - type: 'null'
+        mergeRequestUrl:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 2048
+            format: uri
+            pattern: ^https?://
+          - type: 'null'
+        createdBy:
+          $ref: '#/components/schemas/MemberRef'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        startedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        completedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        allowedActions:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 80
+      required:
+      - id
+      - workspaceId
+      - projectId
+      - taskKey
+      - title
+      - taskType
+      - status
+      - priority
+      - assignee
+      - dueDate
+      - version
+      - description
+      - sourceBranch
+      - targetBranch
+      - mergeRequestUrl
+      - createdBy
+      - createdAt
+      - updatedAt
+      - startedAt
+      - completedAt
+      - allowedActions
+    ProgressNote:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        taskId:
+          type: string
+          format: uuid
+        author:
+          $ref: '#/components/schemas/MemberRef'
+        body:
+          type: string
+          minLength: 1
+          maxLength: 10000
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - taskId
+      - author
+      - body
+      - createdAt
+    ProgressResult:
+      type: object
+      additionalProperties: false
+      properties:
+        task:
+          $ref: '#/components/schemas/TaskDetail'
+        note:
+          $ref: '#/components/schemas/ProgressNote'
+      required:
+      - task
+      - note
+    SubmitRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+        submissionNote:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 10000
+          - type: 'null'
+      required:
+      - expectedVersion
+      - submissionNote
+    ReviewApprove:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+        feedback:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 10000
+          - type: 'null'
+      required:
+      - expectedVersion
+    ReviewRevision:
+      type: object
+      additionalProperties: false
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 0
+        feedback:
+          type: string
+          minLength: 1
+          maxLength: 10000
+      required:
+      - expectedVersion
+      - feedback
+    ReviewView:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        submissionId:
+          type: string
+          format: uuid
+        reviewer:
+          $ref: '#/components/schemas/MemberRef'
+        decision:
+          type: string
+          enum:
+          - APPROVED
+          - REVISION_REQUESTED
+        feedback:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 10000
+          - type: 'null'
+        reviewedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - submissionId
+      - reviewer
+      - decision
+      - feedback
+      - reviewedAt
+    SubmissionView:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        taskId:
+          type: string
+          format: uuid
+        attemptNumber:
+          type: integer
+          minimum: 1
+        submittedBy:
+          $ref: '#/components/schemas/MemberRef'
+        submissionNote:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 10000
+          - type: 'null'
+        sourceBranch:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 255
+          - type: 'null'
+        targetBranch:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 255
+          - type: 'null'
+        mergeRequestUrl:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 2048
+            format: uri
+            pattern: ^https?://
+          - type: 'null'
+        reviewRequired:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - PENDING_REVIEW
+          - APPROVED
+          - REVISION_REQUESTED
+          - AUTO_COMPLETED
+        submittedAt:
+          type: string
+          format: date-time
+        review:
+          anyOf:
+          - $ref: '#/components/schemas/ReviewView'
+          - type: 'null'
+      required:
+      - id
+      - taskId
+      - attemptNumber
+      - submittedBy
+      - submissionNote
+      - sourceBranch
+      - targetBranch
+      - mergeRequestUrl
+      - reviewRequired
+      - status
+      - submittedAt
+      - review
+    SubmissionResult:
+      type: object
+      additionalProperties: false
+      properties:
+        task:
+          $ref: '#/components/schemas/TaskDetail'
+        submission:
+          $ref: '#/components/schemas/SubmissionView'
+      required:
+      - task
+      - submission
+    ReviewQueueItem:
+      type: object
+      additionalProperties: false
+      properties:
+        task:
+          $ref: '#/components/schemas/TaskSummary'
+        submission:
+          $ref: '#/components/schemas/SubmissionView'
+      required:
+      - task
+      - submission
+    AuditEntry:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        scope:
+          type: string
+          enum:
+          - PLATFORM
+          - WORKSPACE
+          - PROJECT
+        workspaceId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        projectId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        actorUserId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        action:
+          type: string
+          minLength: 1
+          maxLength: 80
+        entityType:
+          type: string
+          minLength: 1
+          maxLength: 50
+        entityId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        details:
+          type: object
+          additionalProperties: true
+        occurredAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - scope
+      - workspaceId
+      - projectId
+      - actorUserId
+      - action
+      - entityType
+      - entityId
+      - details
+      - occurredAt
+    PlatformAccount:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - UNVERIFIED
+          - ACTIVE
+          - SUSPENDED
+        platformRole:
+          type: string
+          enum:
+          - USER
+          - PLATFORM_ADMIN
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - status
+      - platformRole
+      - createdAt
+    PlatformOverview:
+      type: object
+      additionalProperties: false
+      properties:
+        accountCount:
+          type: integer
+          minimum: 0
+        workspaceCount:
+          type: integer
+          minimum: 0
+        projectCount:
+          type: integer
+          minimum: 0
+        activeAccountCount:
+          type: integer
+          minimum: 0
+      required:
+      - accountCount
+      - workspaceCount
+      - projectCount
+      - activeAccountCount
+    SuspendAccount:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - reason
+    WorkspaceViewPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkspaceView'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - size
+      - totalElements
+      - totalPages
+    WorkspaceMemberPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkspaceMember'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - size
+      - totalElements
+      - totalPages
+    ProjectSummaryPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectSummary'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - size
+      - totalElements
+      - totalPages
+    ProjectMemberPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectMember'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - size
+      - totalElements
+      - totalPages
+    AssignableMemberPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssignableMember'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - size
+      - totalElements
+      - totalPages
+    InvitationViewPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvitationView'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - size
+      - totalElements
+      - totalPages
+    TaskSummaryPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskSummary'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - size
+      - totalElements
+      - totalPages
+    ProgressNotePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProgressNote'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - size
+      - totalElements
+      - totalPages
+    SubmissionViewPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubmissionView'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - size
+      - totalElements
+      - totalPages
+    ReviewQueueItemPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewQueueItem'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - size
+      - totalElements
+      - totalPages
+    AuditEntryPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - size
+      - totalElements
+      - totalPages
+    PlatformAccountPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlatformAccount'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - size
+      - totalElements
+      - totalPages
+    EligibleWorkspaceMember:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 160
+      required:
+      - id
+      - fullName
+    EligibleWorkspaceMemberPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EligibleWorkspaceMember'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalElements:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - size
+      - totalElements
+      - totalPages
+  responses:
+    Error400:
+      description: Geçersiz istek veya token
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error401:
+      description: Kimlik doğrulanmadı veya oturum sona erdi
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error403:
+      description: İzin veya CSRF kontrolü başarısız
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error404:
+      description: Kaynak bulunamadı veya görünür değil
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error409:
+      description: İş durumu / sürüm / benzersizlik çakışması
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error422:
+      description: İş alanı validasyonu başarısız
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Error429:
+      description: Hız sınırı aşıldı
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+            minimum: 1
+          description: Yeniden deneme öncesi saniye
+    Error500:
+      description: Beklenmeyen sunucu hatası
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

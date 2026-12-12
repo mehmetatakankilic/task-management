@@ -1,0 +1,175 @@
+<aside
+  class="sidebar"
+  [class.collapsed]="layout.sidebarCollapsed()"
+  [class.mobile-open]="layout.mobileSidebarOpen()"
+  aria-label="Ana menü"
+>
+  <!-- Marka / Başlık -->
+  <div class="sidebar-header">
+    <a
+      class="brand"
+      [routerLink]="['/workspaces', store.activeWorkspaceId(), 'dashboard']"
+      (click)="onNavClick()"
+    >
+      <span class="brand-mark">
+        <lucide-icon [img]="brandIcon" [size]="18" [strokeWidth]="2.2"></lucide-icon>
+      </span>
+      @if (!layout.sidebarCollapsed()) {
+        <div class="brand-text">
+          <span class="brand-name">TaskFlow</span>
+          <span class="brand-workspace">
+            {{ scope() === 'platform' ? 'Platform Yönetimi' : activeWorkspace().name }}
+          </span>
+        </div>
+      }
+    </a>
+
+    <button
+      type="button"
+      class="icon-btn desktop-only"
+      (click)="layout.toggleSidebarCollapse()"
+      [attr.aria-label]="layout.sidebarCollapsed() ? 'Menüyü genişlet' : 'Menüyü daralt'"
+    >
+      <lucide-icon
+        [img]="layout.sidebarCollapsed() ? expandIcon : collapseIcon"
+        [size]="16"
+      ></lucide-icon>
+    </button>
+
+    <button
+      type="button"
+      class="icon-btn mobile-only"
+      (click)="layout.closeMobileSidebar()"
+      aria-label="Menüyü kapat"
+    >
+      <lucide-icon [img]="closeIcon" [size]="18"></lucide-icon>
+    </button>
+  </div>
+
+  <!-- Workspace Switcher / Project Back Context -->
+  @if (!layout.sidebarCollapsed()) {
+    @if (scope() === 'project' && activeProject(); as proj) {
+      <div class="context-box">
+        <a
+          class="back-ws-link"
+          [routerLink]="['/workspaces', store.activeWorkspaceId(), 'projects']"
+          (click)="onNavClick()"
+        >
+          <lucide-icon [img]="backIcon" [size]="13"></lucide-icon>
+          <span>{{ activeWorkspace().name }}</span>
+        </a>
+        <div class="active-project-pill">
+          <span class="proj-badge" [style.background-color]="proj.color">{{ proj.code }}</span>
+          <strong>{{ proj.name }}</strong>
+        </div>
+      </div>
+    } @else if (scope() === 'workspace') {
+      <div class="context-box">
+        <label class="ws-switcher-label" for="ws-select">Çalışma Alanı</label>
+        <select
+          id="ws-select"
+          class="ws-select"
+          [value]="store.activeWorkspaceId()"
+          (change)="onWorkspaceChange($event)"
+        >
+          @for (ws of store.userWorkspaces(); track ws.id) {
+            <option [value]="ws.id">{{ ws.name }}</option>
+          }
+        </select>
+      </div>
+    }
+  }
+
+  <!-- Menü Listesi -->
+  <nav class="sidebar-nav">
+    <div class="nav-section">
+      @if (!layout.sidebarCollapsed()) {
+        <div class="nav-section-title">{{ sectionTitle() }}</div>
+      }
+      @for (item of primaryNav(); track item.label) {
+        <a
+          class="nav-item"
+          [routerLink]="item.route"
+          routerLinkActive="active"
+          (click)="onNavClick()"
+          [title]="layout.sidebarCollapsed() ? item.label : ''"
+        >
+          <lucide-icon class="nav-icon" [img]="item.icon" [size]="18" [strokeWidth]="1.85"></lucide-icon>
+          @if (!layout.sidebarCollapsed()) {
+            <span class="nav-label">{{ item.label }}</span>
+            @if (item.badge) {
+              <span class="nav-badge" [class.warning]="item.badgeVariant === 'warning'">
+                {{ item.badge }}
+              </span>
+            }
+          }
+        </a>
+      }
+    </div>
+
+    <!-- Workspace projelerine hızlı geçiş -->
+    @if (!layout.sidebarCollapsed() && scope() === 'workspace' && store.contentAccessibleProjects().length > 0) {
+      <div class="nav-section">
+        <div class="nav-section-title">Projelerim</div>
+        @for (project of store.contentAccessibleProjects(); track project.id) {
+          <a
+            class="nav-item project-item"
+            [routerLink]="['/workspaces', store.activeWorkspaceId(), 'projects', project.id, 'overview']"
+            routerLinkActive="active"
+            (click)="onNavClick()"
+          >
+            <span class="project-dot" [style.background-color]="project.color"></span>
+            <span class="nav-label">{{ project.name }}</span>
+            <span class="project-key">{{ project.code }}</span>
+          </a>
+        }
+      </div>
+    }
+
+    <!-- Platform Admin kısayolu -->
+    @if (!layout.sidebarCollapsed() && permissions.isPlatformAdmin()) {
+      <div class="nav-section">
+        <div class="nav-section-title">Sistem</div>
+        @if (scope() === 'platform') {
+          <a
+            class="nav-item"
+            [routerLink]="['/workspaces', store.activeWorkspaceId(), 'dashboard']"
+            (click)="onNavClick()"
+          >
+            <lucide-icon class="nav-icon" [img]="backIcon" [size]="16"></lucide-icon>
+            <span class="nav-label">Workspace'e Dön</span>
+          </a>
+        } @else {
+          <a
+            class="nav-item"
+            routerLink="/platform/dashboard"
+            routerLinkActive="active"
+            (click)="onNavClick()"
+          >
+            <lucide-icon class="nav-icon" [img]="shieldIcon" [size]="17"></lucide-icon>
+            <span class="nav-label">Platform Yönetimi</span>
+          </a>
+        }
+      </div>
+    }
+  </nav>
+
+  <!-- Alt Kullanıcı & Kapsam Rolü Kartı -->
+  <div class="sidebar-footer">
+    <div class="user-card">
+      <span
+        class="user-avatar"
+        [style.background-color]="auth.currentUser().avatarColor ?? '#4f46e5'"
+        style="color: #ffffff; border: none;"
+      >
+        {{ auth.currentUser().avatarInitials }}
+      </span>
+      @if (!layout.sidebarCollapsed()) {
+        <div class="user-meta">
+          <span class="user-name">{{ auth.currentUser().fullName }}</span>
+          <span class="user-role">{{ permissions.activeRoleLabel() }}</span>
+        </div>
+      }
+    </div>
+  </div>
+</aside>

@@ -1,0 +1,19 @@
+sequenceDiagram
+    actor U as Proje üyesi
+    participant F as Angular
+    participant S as Query servisi
+    participant P as PermissionService
+    participant D as PostgreSQL
+    U->>F: Proje panosu veya listeyi aç
+    F->>S: Kapsamlı query
+    S->>P: Aktif hesap, üyelik, kaynak ve izin
+    P->>D: WorkspaceId ve ProjectId ile güncel kontrol
+    P-->>S: İzin ve görünürlük
+    alt İzinli
+        S->>D: Kapsam ve rol filtreli sorgu
+        D-->>S: Yalnız izinli kayıtlar ve sayımlar
+        S-->>F: Güvenli DTO
+        F-->>U: İlgili ekran
+    else Kapsam veya izin yok
+        S-->>F: Güvenli ret
+    end

@@ -1,0 +1,30 @@
+sequenceDiagram
+    actor U as Workspace yöneticisi
+    participant F as Angular
+    participant S as ProjectService
+    participant P as PermissionService
+    participant D as PostgreSQL
+    U->>F: Proje ve ilk yönetici bilgileri
+    F->>S: create(command)
+    S->>P: PROJECT_CREATE ve rol verme sınırı
+    P->>D: Aktif Workspace, uygun hedef üye
+    P-->>S: İzin sonucu
+    alt Geçerli
+        S->>D: TX: Project, ProjectSettings, PROJECT_ADMIN, audit
+        D-->>S: Commit
+        S-->>F: Proje kimliği
+    else Yetkisiz veya çakışma
+        S-->>F: Ret, proje oluşmaz
+    end
+    Note over F,S: Ayar isteğini yalnız aktif PROJECT_ADMIN gönderebilir
+    F->>S: configure(command)
+    S->>P: PROJECT_SETTINGS_UPDATE veya PROJECT_PERMISSIONS_UPDATE
+    P->>D: Proje üyeliği ve güncel politika
+    P-->>S: İzin ve koşullar
+    alt İzinli ve iş kuralları sağlanıyor
+        S->>D: TX: İzinli ayarları değiştir ve audit
+        D-->>S: Commit
+        S-->>F: Güncel ayar
+    else Ret
+        S-->>F: Hata
+    end

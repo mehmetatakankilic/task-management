@@ -1,0 +1,31 @@
+sequenceDiagram
+    actor U as Aktif kullanıcı
+    participant F as Angular
+    participant S as WorkspaceService
+    participant P as PermissionService
+    participant D as PostgreSQL
+    U->>F: Alan adı gir
+    F->>S: create(command)
+    S->>P: WORKSPACE_CREATE
+    P->>D: Aktif hesap ve oturum
+    P-->>S: İzin sonucu
+    alt İzinli ve bilgiler geçerli
+        S->>D: TX: Workspace, settings, OWNER ve audit
+        D-->>S: Commit
+        S-->>F: Workspace kimliği
+        F->>S: listAccessible()
+        S->>D: Aktif üyelikle filtrele
+        D-->>S: Erişilebilir alanlar
+        S-->>F: Workspace listesi
+        opt OWNER veya ADMIN ayar düzenler
+            F->>S: updateSettings(command)
+            S->>P: WORKSPACE_SETTINGS_UPDATE
+            P->>D: Güncel üyelik ve kapsam
+            P-->>S: İzinli
+            S->>D: TX: İzinli alanlar ve audit
+            D-->>S: Commit
+            S-->>F: Güncel ayarlar
+        end
+    else Ret
+        S-->>F: Hata, değişiklik yok
+    end

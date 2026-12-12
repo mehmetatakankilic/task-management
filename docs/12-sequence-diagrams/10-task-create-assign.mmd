@@ -1,0 +1,34 @@
+sequenceDiagram
+    actor U as Proje yöneticisi
+    participant F as Angular
+    participant S as TaskService
+    participant P as PermissionService
+    participant D as PostgreSQL
+    U->>F: Başlık, açıklama, tür, öncelik
+    F->>S: create(command)
+    S->>P: TASK_CREATE
+    P->>D: Güncel proje üyeliği ve ayar
+    P-->>S: İzin sonucu
+    alt İzinli ve geçerli
+        S->>D: TX: Proje görev numarası ayır, TODO ve audit
+        D-->>S: Commit
+        S-->>F: Görev
+        opt Yetkili atama
+            F->>S: assign(command)
+            S->>P: TASK_ASSIGN ve uygun hedef
+            P-->>S: İzinli
+            S->>D: TX: TODO kilidi, aktif hedef ve audit
+            D-->>S: Commit
+            S-->>F: Atanmış TODO
+        end
+        opt Metadata düzenleme
+            F->>S: updateMetadata(command)
+            S->>P: TASK_UPDATE_METADATA
+            P-->>S: İzinli
+            S->>D: TX: İzinli alanlar ve audit
+            D-->>S: Commit
+            S-->>F: Güncel görev
+        end
+    else Ret
+        S-->>F: Hata
+    end

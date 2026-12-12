@@ -1,0 +1,24 @@
+sequenceDiagram
+    actor U as Yetkili yönetici
+    participant F as Angular
+    participant S as Membership işlemi
+    participant P as PermissionService
+    participant D as PostgreSQL
+    U->>F: Üyelik işlemini seç
+    F->>S: transferOwnership veya removeMember
+    S->>P: İşlem izni, rol sınırı ve hedef kapsam
+    P->>D: Güncel üyelik ve yetki
+    P-->>S: İzin sonucu
+    S->>D: TX: Üyelik kilidi, sahip/yönetici ve açık görev kontrolü
+    alt Geçerli sahiplik devri
+        S->>D: Yeni OWNER ve önceki rol güncellemesi, audit
+        D-->>S: Commit
+        S-->>F: Güncel roller
+    else İzinli normal çıkarma ve iş kuralları sağlanıyor
+        S->>D: REMOVED, gerekirse bağlı proje üyelikleri, audit
+        D-->>S: Commit
+        S-->>F: Erişim sonlandı
+    else Son sahip/admin veya çözülmemiş açık görev
+        S->>D: Rollback
+        S-->>F: Önce gerekli devir veya görev çözümü
+    end

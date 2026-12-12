@@ -1,0 +1,35 @@
+sequenceDiagram
+    actor U as Görev sorumlusu
+    participant F as Angular
+    participant S as TaskService
+    participant P as PermissionService
+    participant D as PostgreSQL
+    U->>F: Atanmış göreve başla
+    F->>S: start(command)
+    S->>P: TASK_START ve kendi TODO ataması
+    P->>D: Aktif üyelik, görev kapsamı
+    P-->>S: İzinli
+    S->>D: TX: IN_PROGRESS ve audit
+    D-->>S: Commit
+    S-->>F: Güncel görev
+    loop Çalışma sürerken
+        U->>F: İlerleme notu veya teknik bilgi
+        F->>S: addProgressNote veya updateTechnicalInfo
+        S->>P: İlgili izin ve kendi IN_PROGRESS görevi
+        P-->>S: İzin sonucu
+        alt İzinli ve alanlar geçerli
+            S->>D: TX: Not veya sourceBranch, targetBranch, mergeRequestUrl
+            D-->>S: Commit
+            S-->>F: Güncel bilgiler
+        else Ret
+            S-->>F: Hata, kayıt yok
+        end
+    end
+    opt Görevi bırakma
+        F->>S: release(command)
+        S->>P: TASK_RELEASE_OWN veya TASK_RELEASE_MANAGED
+        P-->>S: İzinli
+        S->>D: TX: IN_PROGRESS kilidi, TODO ve assignee null, audit
+        D-->>S: Commit
+        S-->>F: Görev havuzda
+    end

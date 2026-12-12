@@ -1,0 +1,30 @@
+sequenceDiagram
+    actor U as Kullanıcı
+    participant F as Angular
+    participant S as AuthService
+    participant D as PostgreSQL
+    participant M as MailGateway
+    U->>F: E-posta ve parola
+    F->>S: login(command)
+    S->>D: Kullanıcı ve hesap durumu
+    S->>S: Parola doğrula
+    alt Geçerli ve ACTIVE
+        S->>D: TX: Oturum hash ve audit
+        D-->>S: Commit
+        S-->>F: SessionResult
+        F-->>U: Workspace seçimi
+        opt Kendi profilini düzenleme
+            F->>S: updateProfile(command)
+            S->>D: Aktif oturum ve kendi hesap alanları
+            D-->>S: Commit
+            S-->>F: Güncel profil
+        end
+        U->>F: Çıkış
+        F->>S: logout(sessionId)
+        S->>D: TX: Kendi oturumunu iptal et
+        D-->>S: Commit
+        S-->>F: Başarı
+        F-->>U: Giriş ekranı
+    else Geçersiz kimlik veya pasif hesap
+        S-->>F: Güvenli ret
+    end

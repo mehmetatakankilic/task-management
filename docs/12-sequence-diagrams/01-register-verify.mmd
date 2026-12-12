@@ -1,0 +1,28 @@
+sequenceDiagram
+    actor U as Ziyaretçi
+    participant F as Angular
+    participant S as AuthService
+    participant D as PostgreSQL
+    participant M as MailGateway
+    U->>F: Kayıt bilgilerini gir
+    F->>S: register(command)
+    S->>S: Normalize et, parola hashle
+    S->>D: TX: UNVERIFIED hesap ve token hash kaydet
+    alt E-posta benzersiz ve kayıt geçerli
+        D-->>S: Commit
+        S->>M: Commit sonrası doğrulama bağlantısı
+        S-->>F: Kayıt alındı
+        U->>F: Doğrulama bağlantısını aç
+        F->>S: verifyEmail(rawToken)
+        S->>D: TX: Tokenı kilitle, süre ve kullanım kontrolü
+        alt Token geçerli
+            S->>D: ACTIVE yap, tokenı tüket ve audit kaydet
+            D-->>S: Commit
+            S-->>F: Doğrulandı, girişe yönlendir
+        else Geçersiz veya kullanılmış
+            S-->>F: Ret
+        end
+    else Kayıt geçersiz veya çakışma
+        D-->>S: Rollback
+        S-->>F: Güvenli hata yanıtı
+    end

@@ -1,0 +1,34 @@
+sequenceDiagram
+    actor U as Davetli
+    participant F as Angular
+    participant S as InvitationService
+    participant P as PermissionService
+    participant D as PostgreSQL
+    U->>F: Davet linkini aç
+    F->>S: Davet geçerlilik kontrolü
+    S->>D: Token hash, süre ve durum sorgusu
+    S-->>F: Özel içeriksiz davet bilgisi veya ret
+    alt Geçerli davet
+        alt Hesap yok
+            F->>F: Kayıt ve e-posta doğrulama (SD-01)
+        else Hesap var
+            F->>F: Giriş (SD-02)
+        end
+        F->>S: accept(command) ve doğrulanmış hesap
+        S->>D: TX: Daveti kilitle, güncel e-posta ve tokenı kontrol et
+        S->>P: Gönderenin güncel izni ve hedef rol
+        P->>D: Kapsam, üyelik ve dış davet ayarı
+        P-->>S: İzin sonucu
+        alt Tüm koşullar geçerli
+            S->>D: Gerekiyorsa Workspace üyeliği oluştur
+            S->>D: Proje davetiyse hedef proje üyeliğini oluştur
+            S->>D: ACCEPTED ve audit
+            D-->>S: Commit
+            S-->>F: Erişilebilir kapsamı yeniden yükle
+        else Süre dolmuş, rol çakışması veya yetki yok
+            S->>D: Rollback
+            S-->>F: Ret
+        end
+    else Geçersiz davet
+        F-->>U: Bağlantı geçersiz
+    end

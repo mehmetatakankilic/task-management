@@ -1,0 +1,215 @@
+<div class="dashboard">
+  <section class="welcome-bar">
+    <div>
+      <h2>{{ store.activeWorkspace().name }}</h2>
+      <p class="subtitle">
+        Hoş geldin, {{ auth.currentUser().fullName }} · Rolün: {{ permissions.activeRoleLabel() }}
+      </p>
+    </div>
+    <div class="welcome-actions">
+      <a class="btn btn-secondary" [routerLink]="['/workspaces', wsId(), 'members']">
+        <span>Üyeler</span>
+      </a>
+      <a class="btn btn-primary" [routerLink]="['/workspaces', wsId(), 'projects']">
+        <lucide-icon [img]="folderIcon" [size]="15"></lucide-icon>
+        <span>Projeler</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="stats-grid">
+    <div class="card stat-card">
+      <div class="stat-top">
+        <span class="stat-label">Workspace Üyeleri</span>
+        <span class="stat-icon neutral"><lucide-icon [img]="folderIcon" [size]="17"></lucide-icon></span>
+      </div>
+      <div class="stat-value">{{ stats().members }}</div>
+      <span class="stat-meta">{{ store.visibleProjects().length }} erişilebilir proje</span>
+    </div>
+
+    <div class="card stat-card">
+      <div class="stat-top">
+        <span class="stat-label">Toplam Görev</span>
+        <span class="stat-icon progress"><lucide-icon [img]="todoIcon" [size]="17"></lucide-icon></span>
+      </div>
+      <div class="stat-value">{{ stats().total }}</div>
+      <span class="stat-meta">{{ stats().inProgress }} görev geliştiriliyor</span>
+    </div>
+
+    <div class="card stat-card">
+      <div class="stat-top">
+        <span class="stat-label">İnceleme Bekleyen</span>
+        <span class="stat-icon review"><lucide-icon [img]="reviewIcon" [size]="17"></lucide-icon></span>
+      </div>
+      <div class="stat-value">{{ stats().inReview }}</div>
+      <span class="stat-meta">Onay veya revizyon bekliyor</span>
+    </div>
+
+    <div class="card stat-card">
+      <div class="stat-top">
+        <span class="stat-label">Tamamlandı</span>
+        <span class="stat-icon done"><lucide-icon [img]="doneIcon" [size]="17"></lucide-icon></span>
+      </div>
+      <div class="stat-value">{{ stats().done }}</div>
+      <span class="stat-meta">Onaylanarak kapandı</span>
+    </div>
+  </section>
+
+  <section class="main-grid">
+    <div class="col-primary">
+      <div class="card panel">
+        <div class="panel-header">
+          <div>
+            <h3>Workspace Projeleri</h3>
+            <span class="panel-sub">Proje kapsamına geçmek için bir proje seçin</span>
+          </div>
+          <a class="link-subtle" [routerLink]="['/workspaces', wsId(), 'projects']">
+            <span>Tümü</span>
+            <lucide-icon [img]="arrowIcon" [size]="14"></lucide-icon>
+          </a>
+        </div>
+
+        <div class="project-list">
+          @for (item of projectSummaries(); track item.project.id) {
+            <div class="project-row">
+              <div class="project-info">
+                <div class="project-title-line">
+                  <span class="dot" [style.background-color]="item.project.color"></span>
+                  <a
+                    class="project-name"
+                    [routerLink]="['/workspaces', wsId(), 'projects', item.project.id, 'overview']"
+                  >
+                    {{ item.project.name }}
+                  </a>
+                  <span class="key-pill">{{ item.project.code }}</span>
+                </div>
+                <span class="project-meta">
+                  {{ item.metrics.members }} üye ·
+                  {{ item.myRole ? 'Proje Rolün: ' + projectRoleLabels[item.myRole] : 'Workspace Erişimi' }}
+                </span>
+              </div>
+
+              <div class="project-progress">
+                <div class="progress-text">
+                  <span>{{ item.metrics.done }}/{{ item.metrics.total }} görev</span>
+                  <strong>%{{ item.metrics.percent }}</strong>
+                </div>
+                <div class="progress-track">
+                  <div
+                    class="progress-fill"
+                    [style.width.%]="item.metrics.percent"
+                    [style.background-color]="item.project.color"
+                  ></div>
+                </div>
+              </div>
+
+              <a
+                class="btn btn-ghost board-link"
+                [routerLink]="['/workspaces', wsId(), 'projects', item.project.id, 'board']"
+              >
+                Pano
+              </a>
+            </div>
+          }
+        </div>
+      </div>
+
+      <div class="card panel">
+        <div class="panel-header">
+          <div>
+            <h3>Üstlendiğim Görevler</h3>
+            <span class="panel-sub">Bu Workspace içindeki açık görevlerin</span>
+          </div>
+        </div>
+
+        <div class="task-list">
+          @for (task of store.myTasks(); track task.id) {
+            <a
+              class="task-row"
+              [routerLink]="['/workspaces', wsId(), 'projects', task.projectId, 'tasks', task.id]"
+            >
+              <span class="task-code">{{ task.taskKey }}</span>
+              <span class="task-title">{{ task.title }}</span>
+              <span class="priority-pill" [class]="getPriorityClass(task.priority)">
+                {{ priorityLabels[task.priority] }}
+              </span>
+              <span class="badge" [class]="getStatusBadgeClass(task.status)">
+                {{ statusLabels[task.status] }}
+              </span>
+              <span class="task-date">{{ formatDate(task.dueDate) }}</span>
+            </a>
+          } @empty {
+            <div class="empty-state">Bu çalışma alanında üzerinde açık görev yok.</div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="col-secondary">
+      <div class="card panel">
+        <div class="panel-header">
+          <div>
+            <h3>İnceleme Bekleyenler</h3>
+            <span class="panel-sub">Onay bekleyen teslimler</span>
+          </div>
+        </div>
+
+        <div class="review-list">
+          @for (task of store.pendingReviewTasks(); track task.id) {
+            <a
+              class="review-item"
+              [routerLink]="['/workspaces', wsId(), 'projects', task.projectId, 'tasks', task.id]"
+            >
+              <div class="review-top">
+                <span class="task-code">{{ task.taskKey }}</span>
+                <span class="badge badge-review">İncelemede</span>
+              </div>
+              <p class="review-title">{{ task.title }}</p>
+              <div class="review-meta">
+                <span>{{ store.getUserById(task.assigneeId)?.fullName ?? 'Atanmadı' }}</span>
+                @if (task.sourceBranch) {
+                  <span class="branch-chip">
+                    <lucide-icon [img]="branchIcon" [size]="12"></lucide-icon>
+                    {{ task.sourceBranch }}
+                  </span>
+                }
+              </div>
+            </a>
+          } @empty {
+            <div class="empty-state">İnceleme bekleyen görev yok.</div>
+          }
+        </div>
+      </div>
+
+      <div class="card panel">
+        <div class="panel-header">
+          <div>
+            <h3>Son Aktiviteler</h3>
+            <span class="panel-sub">Workspace işlem geçmişi</span>
+          </div>
+        </div>
+
+        <div class="activity-list">
+          @for (act of recentActivities(); track act.id) {
+            @let actor = store.getUserById(act.actorId);
+            <div class="activity-item">
+              <span
+                class="activity-avatar"
+                [style.background-color]="actor?.avatarColor ?? '#4f46e5'"
+              >
+                {{ actor?.avatarInitials ?? 'TF' }}
+              </span>
+              <div class="activity-body">
+                <p>
+                  <strong>{{ actor?.fullName ?? 'Sistem' }}</strong>
+                  {{ act.detail }}
+                </p>
+                <span class="activity-time">{{ formatDate(act.occurredAt) }}</span>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+</div>

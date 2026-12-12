@@ -1,0 +1,24 @@
+sequenceDiagram
+    actor U as Yetkili yönetici
+    participant F as Angular
+    participant S as ProjectService
+    participant P as PermissionService
+    participant D as PostgreSQL
+    U->>F: Hedef üye ve rol
+    F->>S: addMember veya changeRole
+    S->>P: İlgili üye yönetim izni ve requireGrantableRole
+    P->>D: Güncel kapsam, aktör ve hedef üyelik
+    P-->>S: İzin sonucu
+    alt İzinli, hedef aktif Workspace üyesi
+        S->>D: TX: Üyelik kilidi, benzersizlik ve son admin kontrolü
+        alt Geçerli değişiklik
+            S->>D: Üyelik/rol ve audit kaydet
+            D-->>S: Commit
+            S-->>F: Güncel üye listesi
+        else Geçersiz değişiklik
+            S->>D: Rollback
+            S-->>F: Ret
+        end
+    else İzin yok
+        S-->>F: Ret
+    end

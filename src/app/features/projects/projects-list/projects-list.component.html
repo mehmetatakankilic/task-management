@@ -1,0 +1,109 @@
+<div class="projects-page">
+  <div class="page-toolbar">
+    <div class="count-heading">
+      <strong>{{ store.activeWorkspace().name }}</strong> · {{ filteredProjects().length }} proje
+    </div>
+
+    @if (permissions.canCreateProject()) {
+      <a class="btn btn-primary" [routerLink]="['/workspaces', wsId(), 'projects', 'create']">
+        <lucide-icon [img]="plusIcon" [size]="15"></lucide-icon>
+        <span>Yeni Proje</span>
+      </a>
+    }
+  </div>
+
+  <div class="projects-grid">
+    @for (item of filteredProjects(); track item.project.id) {
+      <article class="card project-card">
+        <div class="card-top">
+          <div class="title-group">
+            <span class="color-badge" [style.background-color]="item.project.color">
+              {{ item.project.code }}
+            </span>
+            <div>
+              <h3 class="card-title">{{ item.project.name }}</h3>
+              <span class="card-sub">
+                @if (item.projectRole) {
+                  Rolün: {{ projectRoleLabels[item.projectRole] }}
+                } @else {
+                  Yalnızca Metadata Erişimi (Proje Üyesi Değil — AD-01)
+                }
+              </span>
+            </div>
+          </div>
+
+          <span
+            class="badge"
+            [class.badge-done]="item.contentAccessible"
+            [class.badge-todo]="!item.contentAccessible"
+          >
+            {{ item.contentAccessible ? 'İçerik Açık' : 'Metadata' }}
+          </span>
+        </div>
+
+        <p class="card-desc">{{ item.project.description }}</p>
+
+        @if (item.contentAccessible) {
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <span>Üye</span>
+              <strong>{{ item.metrics.members }}</strong>
+            </div>
+            <div class="metric-box">
+              <span>Yapılacak</span>
+              <strong>{{ item.metrics.todo }}</strong>
+            </div>
+            <div class="metric-box">
+              <span>Devam Eden</span>
+              <strong>{{ item.metrics.inProgress }}</strong>
+            </div>
+            <div class="metric-box">
+              <span>İnceleme</span>
+              <strong>{{ item.metrics.inReview }}</strong>
+            </div>
+          </div>
+        } @else {
+          <div class="metadata-notice">
+            <lucide-icon [img]="lockIcon" [size]="14"></lucide-icon>
+            <span>
+              Workspace yöneticisi olarak üyelikleri yönetebilirsiniz; özel görev içeriğini görmek için projeye üye olmalısınız.
+            </span>
+          </div>
+        }
+
+        <div class="card-footer">
+          @if (item.project.defaultTargetBranch) {
+            <span class="branch-pill">
+              <lucide-icon [img]="branchIcon" [size]="12"></lucide-icon>
+              {{ item.project.defaultTargetBranch }}
+            </span>
+          } @else {
+            <span></span>
+          }
+
+          @if (item.contentAccessible) {
+            <a
+              class="btn btn-primary sm"
+              [routerLink]="['/workspaces', wsId(), 'projects', item.project.id, 'overview']"
+            >
+              <span>Projeyi Aç</span>
+              <lucide-icon [img]="arrowIcon" [size]="13"></lucide-icon>
+            </a>
+          } @else {
+            <a
+              class="btn btn-secondary sm"
+              [routerLink]="['/workspaces', wsId(), 'projects', item.project.id, 'members']"
+            >
+              <span>Üyelikleri Yönet</span>
+            </a>
+          }
+        </div>
+      </article>
+    } @empty {
+      <div class="card empty-card">
+        <lucide-icon [img]="folderIcon" [size]="28"></lucide-icon>
+        <p>Bu çalışma alanında erişebileceğin proje bulunamadı.</p>
+      </div>
+    }
+  </div>
+</div>

@@ -1,0 +1,103 @@
+erDiagram
+    USERS {
+        uuid id PK
+        varchar email UK
+        varchar full_name
+        text password_hash
+        varchar status
+        varchar platform_role
+        timestamptz email_verified_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    WORKSPACES {
+        uuid id PK
+        varchar name
+        uuid created_by FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    WORKSPACE_MEMBERS {
+        uuid id PK
+        uuid workspace_id FK
+        uuid user_id FK
+        varchar role
+        varchar status
+        timestamptz joined_at
+        timestamptz removed_at
+    }
+    PROJECTS {
+        uuid id PK
+        uuid workspace_id FK
+        varchar code
+        varchar name
+        text description
+        text repository_url
+        varchar default_target_branch
+        bigint next_task_number
+        uuid created_by_member_id FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    PROJECT_SETTINGS {
+        uuid project_id PK,FK
+        uuid workspace_id FK
+        boolean allow_manager_invite
+        boolean allow_tech_lead_invite
+        boolean allow_manager_add_member
+        boolean allow_tech_lead_add_member
+        boolean allow_developer_create_task
+        boolean allow_admin_work
+        boolean allow_manager_work
+        boolean allow_tech_lead_work
+        boolean allow_tech_lead_review
+        boolean allow_tech_lead_audit_view
+        boolean require_branch
+        boolean require_merge_request
+        boolean review_required
+        boolean submission_notes_required
+        boolean allow_developer_claim
+        boolean allow_developer_release
+        boolean allow_developer_view_others
+        timestamptz updated_at
+    }
+    PROJECT_MEMBERS {
+        uuid id PK
+        uuid workspace_id FK
+        uuid project_id FK
+        uuid workspace_member_id FK
+        varchar role
+        varchar status
+        timestamptz joined_at
+        timestamptz removed_at
+    }
+    INVITATIONS {
+        uuid id PK
+        uuid workspace_id FK
+        uuid project_id FK
+        varchar scope
+        varchar email
+        varchar workspace_role
+        varchar project_role
+        uuid invited_by_member_id FK
+        text token_hash UK
+        varchar status
+        varchar delivery_status
+        timestamptz created_at
+        timestamptz expires_at
+        timestamptz accepted_at
+        uuid accepted_by_user_id FK
+        timestamptz revoked_at
+    }
+    USERS ||--o{ WORKSPACES : "created_by"
+    WORKSPACES ||--o{ WORKSPACE_MEMBERS : "workspace_id"
+    USERS ||--o{ WORKSPACE_MEMBERS : "user_id"
+    WORKSPACES ||--o{ PROJECTS : "workspace_id"
+    WORKSPACE_MEMBERS ||--o{ PROJECTS : "workspace_id_created_by_member_id"
+    PROJECTS ||--o| PROJECT_SETTINGS : "workspace_id_project_id"
+    PROJECTS ||--o{ PROJECT_MEMBERS : "workspace_id_project_id"
+    WORKSPACE_MEMBERS ||--o{ PROJECT_MEMBERS : "workspace_id_workspace_member_id"
+    WORKSPACES ||--o{ INVITATIONS : "workspace_id"
+    PROJECTS o|--o{ INVITATIONS : "workspace_id_project_id"
+    WORKSPACE_MEMBERS ||--o{ INVITATIONS : "workspace_id_invited_by_member_id"
+    USERS o|--o{ INVITATIONS : "accepted_by_user_id"

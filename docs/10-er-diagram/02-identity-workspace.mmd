@@ -1,0 +1,57 @@
+erDiagram
+    USERS {
+        uuid id PK
+        varchar email UK
+        varchar full_name
+        text password_hash
+        varchar status
+        varchar platform_role
+        timestamptz email_verified_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    AUTH_TOKENS {
+        uuid id PK
+        uuid user_id FK
+        varchar purpose
+        text token_hash UK
+        timestamptz created_at
+        timestamptz expires_at
+        timestamptz consumed_at
+        timestamptz revoked_at
+    }
+    USER_SESSIONS {
+        uuid id PK
+        uuid user_id FK
+        text token_hash UK
+        timestamptz created_at
+        timestamptz expires_at
+        timestamptz revoked_at
+    }
+    WORKSPACES {
+        uuid id PK
+        varchar name
+        uuid created_by FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    WORKSPACE_SETTINGS {
+        uuid workspace_id PK,FK
+        boolean allow_external_project_invitations
+        timestamptz updated_at
+    }
+    WORKSPACE_MEMBERS {
+        uuid id PK
+        uuid workspace_id FK
+        uuid user_id FK
+        varchar role
+        varchar status
+        timestamptz joined_at
+        timestamptz removed_at
+    }
+    USERS ||--o{ AUTH_TOKENS : "user_id"
+    USERS ||--o{ USER_SESSIONS : "user_id"
+    USERS ||--o{ WORKSPACES : "created_by"
+    WORKSPACES ||--o| WORKSPACE_SETTINGS : "workspace_id"
+    WORKSPACES ||--o{ WORKSPACE_MEMBERS : "workspace_id"
+    USERS ||--o{ WORKSPACE_MEMBERS : "user_id"

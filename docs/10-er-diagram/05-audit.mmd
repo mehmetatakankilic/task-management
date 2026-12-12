@@ -1,0 +1,49 @@
+erDiagram
+    USERS {
+        uuid id PK
+        varchar email UK
+        varchar full_name
+        text password_hash
+        varchar status
+        varchar platform_role
+        timestamptz email_verified_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    WORKSPACES {
+        uuid id PK
+        varchar name
+        uuid created_by FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    PROJECTS {
+        uuid id PK
+        uuid workspace_id FK
+        varchar code
+        varchar name
+        text description
+        text repository_url
+        varchar default_target_branch
+        bigint next_task_number
+        uuid created_by_member_id FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    ACTIVITY_LOGS {
+        uuid id PK
+        varchar scope
+        uuid workspace_id FK
+        uuid project_id FK
+        uuid actor_user_id FK
+        varchar action
+        varchar entity_type
+        uuid entity_id
+        jsonb details
+        timestamptz occurred_at
+    }
+    USERS ||--o{ WORKSPACES : "created_by"
+    WORKSPACES ||--o{ PROJECTS : "workspace_id"
+    WORKSPACES o|--o{ ACTIVITY_LOGS : "workspace_id"
+    PROJECTS o|--o{ ACTIVITY_LOGS : "workspace_id_project_id"
+    USERS o|--o{ ACTIVITY_LOGS : "actor_user_id"

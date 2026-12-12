@@ -1,0 +1,32 @@
+sequenceDiagram
+    actor U as Yetkili inceleyici
+    participant F as Angular
+    participant S as ReviewService
+    participant P as PermissionService
+    participant D as PostgreSQL
+    U->>F: İnceleme kuyruğunu aç
+    F->>S: queue(query)
+    S->>P: REVIEW_QUEUE_VIEW
+    P-->>S: İzinli kapsam
+    S->>D: Kapsamlı IN_REVIEW sorgusu
+    D-->>S: Bekleyen teslimler
+    S-->>F: İnceleme listesi
+    U->>F: Onay veya revizyon gerekçesi
+    F->>S: approve veya requestRevision
+    S->>P: TASK_APPROVE veya TASK_REQUEST_REVISION
+    P->>D: Güncel rol ve inceleme politikası
+    P-->>S: İzin sonucu
+    S->>D: TX: Task ve güncel teslim kilidi
+    alt İzinli, PENDING_REVIEW ve inceleyici farklı hesap
+        alt Onay
+            S->>D: TaskReview, APPROVED, DONE
+        else Revizyon ve boş olmayan gerekçe
+            S->>D: TaskReview, REVISION_REQUESTED, IN_PROGRESS
+        end
+        S->>D: Audit
+        D-->>S: Commit
+        S-->>F: Güncel karar
+    else Kendi teslimi, stale karar veya geçersiz gerekçe
+        S->>D: Rollback
+        S-->>F: Ret
+    end

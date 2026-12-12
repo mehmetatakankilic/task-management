@@ -1,0 +1,34 @@
+sequenceDiagram
+    actor U as Yetkili davetçi
+    participant F as Angular
+    participant S as InvitationService
+    participant P as PermissionService
+    participant D as PostgreSQL
+    U->>F: E-posta, kapsam ve hedef rol
+    F->>S: invite(command)
+    S->>P: WORKSPACE_INVITE veya PROJECT_MEMBER_INVITE
+    P->>D: Üyelik, hedef rol, dış davet politikası
+    P-->>S: İzin sonucu
+    alt İzinli
+        S->>D: TX: PENDING davet, token hash, süre ve audit
+        D-->>S: Commit
+        S->>S: MailGateway ile bağlantıyı gönder
+        S-->>F: Davet kaydı
+        opt Yetkili iptal veya yeniden gönderim
+            F->>S: revoke veya resend
+            S->>P: Güncel yönetim izni ve rol sınırı
+            P-->>S: İzinli
+            S->>D: TX: Bekleyen tokenı iptal et, resend ise yeni davet oluştur
+            D-->>S: Commit
+            S->>S: Resend ise commit sonrası e-posta
+            S-->>F: Güncel durum
+        end
+        F->>S: list(query)
+        S->>P: Davet yönetimi izni
+        P-->>S: İzinli kapsam
+        S->>D: Kapsam filtreli davetler
+        D-->>S: Durum listesi
+        S-->>F: Davet takibi
+    else Yetkisiz hedef rol veya kapsam
+        S-->>F: Ret
+    end

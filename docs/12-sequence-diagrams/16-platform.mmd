@@ -1,0 +1,26 @@
+sequenceDiagram
+    actor U as Platform yöneticisi
+    participant F as Angular
+    participant S as PlatformService
+    participant P as PermissionService
+    participant D as PostgreSQL
+    U->>F: Operasyon ekranı
+    F->>S: listOperations(query)
+    S->>P: PLATFORM_OPERATIONS_VIEW
+    P-->>S: İzinli operasyon kapsamı
+    S->>D: Operasyonel metadata
+    D-->>S: Güvenli kayıtlar
+    S-->>F: Operasyon özeti
+    opt Hesap askıya alma veya geri açma
+        F->>S: suspendAccount veya restoreAccount
+        S->>P: PLATFORM_ACCOUNT_STATUS_MANAGE
+        P->>D: Aktif platform rolü ve hedef hesap
+        P-->>S: İzin sonucu
+        alt İzinli ve geçerli hesap durumu
+            S->>D: TX: Hesap geçişi, suspend ise oturum iptali, audit
+            D-->>S: Commit
+            S-->>F: Güncel durum
+        else Ret
+            S-->>F: Hata
+        end
+    end

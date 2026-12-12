@@ -1,0 +1,26 @@
+sequenceDiagram
+    actor U as Görev sorumlusu
+    participant F as Angular
+    participant S as SubmissionService
+    participant P as PermissionService
+    participant D as PostgreSQL
+    U->>F: Teslim notu ve teknik bilgiler
+    F->>S: submit veya resubmit(command)
+    S->>P: TASK_SUBMIT veya TASK_RESUBMIT
+    P->>D: Aktif üyelik ve sahiplik
+    P-->>S: İzin sonucu
+    S->>D: TX: Scope ile görev kilidi ve güncel politika
+    alt Kendi IN_PROGRESS görevi ve geçerli alanlar
+        S->>S: Yeni attempt ve değişmez teslim snapshotı
+        alt reviewRequired true
+            S->>D: PENDING_REVIEW teslim ve IN_REVIEW görev
+        else reviewRequired false
+            S->>D: AUTO_COMPLETED teslim ve DONE görev
+        end
+        S->>D: Audit
+        D-->>S: Commit
+        S-->>F: Teslim kimliği ve güncel durum
+    else Yetkisiz, stale durum veya eksik alan
+        S->>D: Rollback
+        S-->>F: Ret
+    end

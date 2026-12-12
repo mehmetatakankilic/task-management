@@ -1,0 +1,25 @@
+sequenceDiagram
+    actor A as Geliştirici A
+    actor B as Geliştirici B
+    participant F as Angular
+    participant S as TaskService
+    participant D as PostgreSQL
+    par A üstlenir
+        A->>F: Görevi üstlen
+        F->>S: claim(A, taskId)
+        S->>S: PermissionService ve kapsam kontrolü A
+        S->>D: TX A: Koşullu claim
+        D-->>S: 1 satır
+        S->>D: TX A: Audit ve commit
+        S-->>F: A için IN_PROGRESS
+        F-->>A: Görev sana atandı
+    and B aynı görev için yarışır
+        B->>F: Görevi üstlen
+        F->>S: claim(B, taskId)
+        S->>S: PermissionService ve kapsam kontrolü B
+        S->>D: TX B: Koşullu claim (A kilidi beklenebilir)
+        D-->>S: A commit sonrası 0 satır
+        S->>D: TX B: Rollback
+        S-->>F: Çakışma
+        F-->>B: Pano yenile
+    end
