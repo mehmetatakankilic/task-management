@@ -2,7 +2,7 @@
 
 **Sürüm:** 0.1 — Tasarım taslağı
 
-**Referans:** [ER Diagram](10-er-diagram.md), [RBAC](09-rbac-permission-matrix.md), [State Machines](08-state-machine-diagrams.md), [Functional Requirements](03-functional-requirements.md).
+**Referans:** [ER Diagram](er-diagram.md), [RBAC](rbac-permission-matrix.md), [State Machines](state-machine-diagrams.md), [Functional Requirements](../analysis/functional-requirements.md).
 
 ## 1. Tasarım yaklaşımı
 

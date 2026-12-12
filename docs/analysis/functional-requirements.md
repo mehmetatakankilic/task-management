@@ -2,7 +2,7 @@
 
 **Sürüm:** 0.1  
 **Durum:** Tasarım taslağı — onay bekliyor  
-**Referanslar:** [Project Overview](01-project-overview.md), [Actor Definitions](02-actor-definitions.md)
+**Referanslar:** [Project Overview](project-overview.md), [Actor Definitions](actor-definitions.md)
 
 ## 1. Amaç ve okuma kuralları
 

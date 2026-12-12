@@ -2,9 +2,9 @@
 
 **Sürüm:** 0.1 — Uygulamaya esas sözleşme taslağı. Backend henüz çalışır durumda değildir.
 
-Referanslar: [FR](03-functional-requirements.md), [NFR](04-non-functional-requirements.md), [Use Case](06-use-case-specifications.md), [RBAC](09-rbac-permission-matrix.md), [ER](10-er-diagram.md), [Class](11-class-diagram.md), [Sequence](12-sequence-diagrams.md), [Architecture](13-system-architecture.md).
+Referanslar: [FR](../analysis/functional-requirements.md), [NFR](../analysis/non-functional-requirements.md), [Use Case](../analysis/use-case-specifications.md), [RBAC](rbac-permission-matrix.md), [ER](er-diagram.md), [Class](class-diagram.md), [Sequence](sequence-diagrams.md), [Architecture](system-architecture.md).
 
-[OpenAPI YAML](14-api-design/openapi.yaml) — OpenAPI 3.1.0; Swagger Editor/uyumlu araçlarda açılabilecek sözleşme. [Test planı](14-api-design/acceptance-tests.md).
+[OpenAPI YAML](api-design/openapi.yaml) — OpenAPI 3.1.0; Swagger Editor/uyumlu araçlarda açılabilecek sözleşme. [Test planı](api-design/acceptance-tests.md).
 
 ## 1. REST sözleşme kararları
 

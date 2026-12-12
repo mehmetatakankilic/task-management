@@ -2,7 +2,7 @@
 
 **Sürüm:** 0.1 — Önerilen MVP mimarisi; uygulama ve pilot doğrulama bekliyor.
 
-**Referanslar:** [Project Overview](01-project-overview.md), [FR](03-functional-requirements.md), [NFR](04-non-functional-requirements.md), [State Machine](08-state-machine-diagrams.md), [RBAC](09-rbac-permission-matrix.md), [ER](10-er-diagram.md), [Class Diagram](11-class-diagram.md), [Sequence Diagrams](12-sequence-diagrams.md).
+**Referanslar:** [Project Overview](../analysis/project-overview.md), [FR](../analysis/functional-requirements.md), [NFR](../analysis/non-functional-requirements.md), [State Machine](state-machine-diagrams.md), [RBAC](rbac-permission-matrix.md), [ER](er-diagram.md), [Class Diagram](class-diagram.md), [Sequence Diagrams](sequence-diagrams.md).
 
 ## 1. Mimari hedef
 

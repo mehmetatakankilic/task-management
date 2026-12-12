@@ -2,7 +2,7 @@
 
 **Sürüm:** 0.1  
 **Durum:** Tasarım taslağı — onay bekliyor  
-**Referans:** [01-project-overview.md](01-project-overview.md)
+**Referans:** [01-project-overview.md](project-overview.md)
 
 ## 1. Amaç
 

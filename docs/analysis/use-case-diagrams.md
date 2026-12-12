@@ -2,7 +2,7 @@
 
 **Sürüm:** 0.1 — Taslak
 
-Referans: [Aktörler](02-actor-definitions.md), [FR](03-functional-requirements.md), [NFR](04-non-functional-requirements.md).
+Referans: [Aktörler](actor-definitions.md), [FR](functional-requirements.md), [NFR](non-functional-requirements.md).
 
 Her UC kimliği karşılık gelen FR numarasını kullanır. Diyagram grupları UC-G01–07 olarak adlandırılır. Bağlantılar potansiyel etkileşimi gösterir, izin vermez. Koşullu aktörler yeni sistem rolleri değil, bağlama bağlı sorumluluklardır. FR-026 ve FR-044 sistem içi çapraz kesen kurallardır; bağımsız kullanıcı hedefi değildir.
 

@@ -2,7 +2,7 @@
 
 **Sürüm:** 0.1 — Tasarım taslağı / onay bekliyor
 
-**Referanslar:** [Project Overview](01-project-overview.md), [Functional Requirements](03-functional-requirements.md), [State Machines](08-state-machine-diagrams.md), [RBAC](09-rbac-permission-matrix.md).
+**Referanslar:** [Project Overview](../analysis/project-overview.md), [Functional Requirements](../analysis/functional-requirements.md), [State Machines](state-machine-diagrams.md), [RBAC](rbac-permission-matrix.md).
 
 ## 1. Mimari kararlar
 
@@ -17,7 +17,7 @@
 
 ### Kavramsal ER
 
-[Mermaid kaynak kodu](10-er-diagram/01-overview.mmd)
+[Mermaid kaynak kodu](er-diagram/01-overview.mmd)
 
 ```mermaid
 erDiagram
@@ -52,7 +52,7 @@ erDiagram
 
 ### Kimlik ve Workspace
 
-[Mermaid kaynak kodu](10-er-diagram/02-identity-workspace.mmd)
+[Mermaid kaynak kodu](er-diagram/02-identity-workspace.mmd)
 
 ```mermaid
 erDiagram
@@ -116,7 +116,7 @@ erDiagram
 
 ### Proje üyelikleri ve davet
 
-[Mermaid kaynak kodu](10-er-diagram/03-project-invitations.mmd)
+[Mermaid kaynak kodu](er-diagram/03-project-invitations.mmd)
 
 ```mermaid
 erDiagram
@@ -226,7 +226,7 @@ erDiagram
 
 ### Görev ve teslim
 
-[Mermaid kaynak kodu](10-er-diagram/04-task-review.mmd)
+[Mermaid kaynak kodu](er-diagram/04-task-review.mmd)
 
 ```mermaid
 erDiagram
@@ -323,7 +323,7 @@ erDiagram
 
 ### Denetim
 
-[Mermaid kaynak kodu](10-er-diagram/05-audit.mmd)
+[Mermaid kaynak kodu](er-diagram/05-audit.mmd)
 
 ```mermaid
 erDiagram
@@ -846,4 +846,4 @@ Bu senaryolar test planıdır; çalıştırılmış sonuçlar değildir.
 
 ## 10. Dosyalar ve sonraki aşama
 
-[PostgreSQL DDL taslağı](10-er-diagram/schema-draft.sql). Mermaid kaynaklarını Draw.io Mermaid içe aktarımıyla veya GitHub Markdown önizlemesiyle kullan. Sonraki aşama: 11-class-diagram.md — domain entity, enum, service ve ilişkiler.
+[PostgreSQL DDL taslağı](er-diagram/schema-draft.sql). Mermaid kaynaklarını Draw.io Mermaid içe aktarımıyla veya GitHub Markdown önizlemesiyle kullan. Sonraki aşama: 11-class-diagram.md — domain entity, enum, service ve ilişkiler.

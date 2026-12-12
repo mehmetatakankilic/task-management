@@ -2,7 +2,7 @@
 
 **Sürüm:** 0.1 — Taslak / onay bekliyor
 
-**Referanslar:** [Aktörler](02-actor-definitions.md), [FR](03-functional-requirements.md), [NFR](04-non-functional-requirements.md), [Use Case Diagrams](05-use-case-diagrams.md).
+**Referanslar:** [Aktörler](actor-definitions.md), [FR](functional-requirements.md), [NFR](non-functional-requirements.md), [Use Case Diagrams](use-case-diagrams.md).
 
 ## Ortak kurallar
 
@@ -826,7 +826,7 @@ Her korumalı işlem FR-026 kapsamında sunucu tarafında hesap, üyelik, kaynak
 
 ## Açık kararlar
 
-AD-01–AD-09 için [FR dokümanının 10. bölümü](03-functional-requirements.md#10-açık-kararlar-ve-önerilen-başlangıç-politikaları) geçerlidir. Özellikle aktif görev yeniden atama, sahiplik devri sonrası eski rol, son proje yöneticisinin ayrılması, davet süresi, devam eden teslimlerde ayar değişikliği ve e-posta değişikliği politikaları kesinleştirilmelidir. Alternatif akışlarda belirtilen yeni davranışlar öneridir.
+AD-01–AD-09 için [FR dokümanının 10. bölümü](functional-requirements.md#10-açık-kararlar-ve-önerilen-başlangıç-politikaları) geçerlidir. Özellikle aktif görev yeniden atama, sahiplik devri sonrası eski rol, son proje yöneticisinin ayrılması, davet süresi, devam eden teslimlerde ayar değişikliği ve e-posta değişikliği politikaları kesinleştirilmelidir. Alternatif akışlarda belirtilen yeni davranışlar öneridir.
 
 ## Sonraki aşama
 

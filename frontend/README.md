@@ -55,20 +55,9 @@ src/app/
     └── profile/         # Kullanıcı profili ve aktif üyelikler
 ```
 
-## Mimari ve Spesifikasyon Dokümanları (`docs/`)
+## Mimari ve Spesifikasyon Dokümanları (`../docs/`)
 
-| Doküman | İçerik |
-|---|---|
-| `docs/01-project-overview.md` | Ürün vizyonu, kapsam ve MVP sınırları |
-| `docs/02-actor-definitions.md` | Aktörler ve kapsam bazlı rol tanımları |
-| `docs/03-functional-requirements.md` | İşlevsel gereksinimler (`FR-001..045`) |
-| `docs/04-non-functional-requirements.md` | Güvenlik, erişilebilirlik (WCAG 2.2 AA) ve performans (`NFR-001..034`) |
-| `docs/05-use-case-diagrams.md` & `06-*` | Use case diyagramları ve ayrıntılı senaryolar |
-| `docs/07-activity-diagrams.md` & `08-*` | Aktivite akışları ve durum makineleri (`SM-G01..06`) |
-| `docs/09-rbac-permission-matrix.md` | Scoped RBAC yetki matrisi ve 17 proje ayarı |
-| `docs/10-er-diagram.md` & `10-er-diagram/` | Veritabanı ER diyagramları ve `schema-draft.sql` |
-| `docs/11-class-diagram.md` | Domain entity sınıfları ve enum'lar |
-| `docs/12-sequence-diagrams.md` & `12-*/` | Uçtan uca sequence diyagramları (oturum, claim race, teslim, onay) |
-| `docs/13-system-architecture.md` | Multi-tenant Modular Monolith sistem mimarisi |
-| `docs/14-api-design.md` & `openapi.yaml` | 69 REST endpoint, RFC 9457 hata formatı ve 32 kabul testi |
-| `docs/15-development-roadmap.md` | `P00–P09` geliştirme yol haritası ve Definition of Done |
+Tüm teknik dokümanlar monorepo kökündeki [`docs/`](../docs/README.md) klasöründe yer alır:
+- **Mimari & Kontratlar:** `docs/architecture/` (`api-design.md`, `api-design/openapi.yaml`, `er-diagram.md`, `rbac-permission-matrix.md`, `state-machine-diagrams.md`, `sequence-diagrams.md`, `system-architecture.md`, `class-diagram.md`)
+- **İş Analizi:** `docs/analysis/` (`project-overview.md`, `actor-definitions.md`, `functional-requirements.md`, `non-functional-requirements.md`, `use-case-diagrams.md`, `use-case-specifications.md`, `activity-diagrams.md`)
+- **Uygulama Rehberleri:** `docs/guides/` (`development-roadmap.md`, `backend-implementation-guide.md`)

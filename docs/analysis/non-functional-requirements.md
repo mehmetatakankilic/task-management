@@ -2,7 +2,7 @@
 
 **Sürüm:** 0.1  
 **Durum:** Tasarım taslağı — onay bekliyor  
-**Referanslar:** [Project Overview](01-project-overview.md), [Actor Definitions](02-actor-definitions.md), [Functional Requirements](03-functional-requirements.md)
+**Referanslar:** [Project Overview](project-overview.md), [Actor Definitions](actor-definitions.md), [Functional Requirements](functional-requirements.md)
 
 ## 1. Amaç
 

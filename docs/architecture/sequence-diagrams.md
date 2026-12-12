@@ -2,7 +2,7 @@
 
 **Sürüm:** 0.1 — Mimari taslak (uygulama ve politika onayı bekler)
 
-**Referanslar:** [FR](03-functional-requirements.md), [NFR](04-non-functional-requirements.md), [Use Case](06-use-case-specifications.md), [State Machine](08-state-machine-diagrams.md), [RBAC](09-rbac-permission-matrix.md), [ER](10-er-diagram.md), [Class Diagram](11-class-diagram.md).
+**Referanslar:** [FR](../analysis/functional-requirements.md), [NFR](../analysis/non-functional-requirements.md), [Use Case](../analysis/use-case-specifications.md), [State Machine](state-machine-diagrams.md), [RBAC](rbac-permission-matrix.md), [ER](er-diagram.md), [Class Diagram](class-diagram.md).
 
 ## 1. Amaç ve ortak okuma kuralları
 
@@ -46,7 +46,7 @@ FR-026 ve FR-044 tüm uygun akışlarda çapraz kesendir. UC numaraları FR numa
 
 Davetli olmayan kullanıcı da global hesap oluşturabilir; davet kabulü ayrıca yapılır.
 
-[Mermaid kaynağı](12-sequence-diagrams/01-register-verify.mmd)
+[Mermaid kaynağı](sequence-diagrams/01-register-verify.mmd)
 
 ```mermaid
 sequenceDiagram
@@ -87,7 +87,7 @@ sequenceDiagram
 
 Kimlik doğrulama ile kaynak bazlı yetkilendirme ayrıdır.
 
-[Mermaid kaynağı](12-sequence-diagrams/02-login-session.mmd)
+[Mermaid kaynağı](sequence-diagrams/02-login-session.mmd)
 
 ```mermaid
 sequenceDiagram
@@ -130,7 +130,7 @@ sequenceDiagram
 
 Hesap varlığına bakılmaksızın ilk yanıt aynı olmalıdır.
 
-[Mermaid kaynağı](12-sequence-diagrams/03-password-reset.mmd)
+[Mermaid kaynağı](sequence-diagrams/03-password-reset.mmd)
 
 ```mermaid
 sequenceDiagram
@@ -168,7 +168,7 @@ sequenceDiagram
 
 Tek kişi ve ekip aynı Workspace modeliyle çalışır.
 
-[Mermaid kaynağı](12-sequence-diagrams/04-workspace.mmd)
+[Mermaid kaynağı](sequence-diagrams/04-workspace.mmd)
 
 ```mermaid
 sequenceDiagram
@@ -212,7 +212,7 @@ sequenceDiagram
 
 Workspace yöneticisi proje oluşturur; ilk proje yöneticisi açıkça atanır.
 
-[Mermaid kaynağı](12-sequence-diagrams/05-project.mmd)
+[Mermaid kaynağı](sequence-diagrams/05-project.mmd)
 
 ```mermaid
 sequenceDiagram
@@ -255,7 +255,7 @@ sequenceDiagram
 
 Proje liderlerinin davet yetkisi varsayılan kapalı ve proje kapsamına bağlıdır.
 
-[Mermaid kaynağı](12-sequence-diagrams/06-invitation-issue.mmd)
+[Mermaid kaynağı](sequence-diagrams/06-invitation-issue.mmd)
 
 ```mermaid
 sequenceDiagram
@@ -302,7 +302,7 @@ sequenceDiagram
 
 Hesabı olmayan kişi önce kayıt/doğrulama yapar; davet üyelikleri kabul sırasında oluşur.
 
-[Mermaid kaynağı](12-sequence-diagrams/07-invitation-accept.mmd)
+[Mermaid kaynağı](sequence-diagrams/07-invitation-accept.mmd)
 
 ```mermaid
 sequenceDiagram
@@ -349,7 +349,7 @@ sequenceDiagram
 
 A projesi teknik liderinin yetkisi B projesine taşınmaz.
 
-[Mermaid kaynağı](12-sequence-diagrams/08-membership.mmd)
+[Mermaid kaynağı](sequence-diagrams/08-membership.mmd)
 
 ```mermaid
 sequenceDiagram
@@ -386,7 +386,7 @@ sequenceDiagram
 
 Kapsam ve görünürlük listeleme, sayım, geçmiş ve denetim kayıtlarında da uygulanır.
 
-[Mermaid kaynağı](12-sequence-diagrams/09-scoped-reads.mmd)
+[Mermaid kaynağı](sequence-diagrams/09-scoped-reads.mmd)
 
 ```mermaid
 sequenceDiagram
@@ -418,7 +418,7 @@ sequenceDiagram
 
 Görev havuza bırakılabilir veya uygun proje üyesine atanabilir.
 
-[Mermaid kaynağı](12-sequence-diagrams/10-task-create-assign.mmd)
+[Mermaid kaynağı](sequence-diagrams/10-task-create-assign.mmd)
 
 ```mermaid
 sequenceDiagram
@@ -465,7 +465,7 @@ sequenceDiagram
 
 Aynı görevi iki geliştirici üstlenirse yalnız tek işlem başarılıdır.
 
-[Mermaid kaynağı](12-sequence-diagrams/11-task-claim-race.mmd)
+[Mermaid kaynağı](sequence-diagrams/11-task-claim-race.mmd)
 
 ```mermaid
 sequenceDiagram
@@ -503,7 +503,7 @@ sequenceDiagram
 
 Görevli geliştirici çalışma sırasında branch, MR ve ilerleme bilgisi kaydeder.
 
-[Mermaid kaynağı](12-sequence-diagrams/12-task-work.mmd)
+[Mermaid kaynağı](sequence-diagrams/12-task-work.mmd)
 
 ```mermaid
 sequenceDiagram
@@ -551,7 +551,7 @@ sequenceDiagram
 
 İnceleme gereksinimi yeni teslim sırasında geçerli politikadan alınır.
 
-[Mermaid kaynağı](12-sequence-diagrams/13-submission.mmd)
+[Mermaid kaynağı](sequence-diagrams/13-submission.mmd)
 
 ```mermaid
 sequenceDiagram
@@ -590,7 +590,7 @@ sequenceDiagram
 
 Yetkili farklı kullanıcı, yalnız güncel bekleyen teslimi karara bağlar.
 
-[Mermaid kaynağı](12-sequence-diagrams/14-review.mmd)
+[Mermaid kaynağı](sequence-diagrams/14-review.mmd)
 
 ```mermaid
 sequenceDiagram
@@ -635,7 +635,7 @@ sequenceDiagram
 
 Geçmiş korunur; Workspace erişimi sona ererse bağlı proje erişimleri de biter.
 
-[Mermaid kaynağı](12-sequence-diagrams/15-removal.mmd)
+[Mermaid kaynağı](sequence-diagrams/15-removal.mmd)
 
 ```mermaid
 sequenceDiagram
@@ -672,7 +672,7 @@ sequenceDiagram
 
 Platform yöneticisi operasyonel yetkilere sahiptir; tenant içeriklerine otomatik erişemez.
 
-[Mermaid kaynağı](12-sequence-diagrams/16-platform.mmd)
+[Mermaid kaynağı](sequence-diagrams/16-platform.mmd)
 
 ```mermaid
 sequenceDiagram

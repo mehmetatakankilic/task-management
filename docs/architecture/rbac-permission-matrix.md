@@ -2,7 +2,7 @@
 
 **Sürüm:** 0.1 — Onay bekleyen tasarım önerisi
 
-Referanslar: [Aktörler](02-actor-definitions.md), [FR](03-functional-requirements.md), [NFR](04-non-functional-requirements.md), [Use Case](06-use-case-specifications.md), [State Machine](08-state-machine-diagrams.md).
+Referanslar: [Aktörler](../analysis/actor-definitions.md), [FR](../analysis/functional-requirements.md), [NFR](../analysis/non-functional-requirements.md), [Use Case](../analysis/use-case-specifications.md), [State Machine](state-machine-diagrams.md).
 
 ## 1. Model
 

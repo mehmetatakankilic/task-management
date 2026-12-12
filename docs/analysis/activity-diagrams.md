@@ -2,7 +2,7 @@
 
 **Sürüm:** 0.1 — Taslak
 
-**Referanslar:** [FR](03-functional-requirements.md), [NFR](04-non-functional-requirements.md), [Use Case Specifications](06-use-case-specifications.md).
+**Referanslar:** [FR](functional-requirements.md), [NFR](non-functional-requirements.md), [Use Case Specifications](use-case-specifications.md).
 
 ## Ortak kurallar
 

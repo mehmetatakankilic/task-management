@@ -2,7 +2,7 @@
 
 **Sürüm:** 0.1 — Analiz/tasarım dizisinin son dokümanı. Uygulama tamamlanmış değildir.
 
-**Temel girdiler:** [01 Project Overview](01-project-overview.md), [03 Functional Requirements](03-functional-requirements.md), [04 NFR](04-non-functional-requirements.md), [09 RBAC](09-rbac-permission-matrix.md), [10 ER](10-er-diagram.md), [11 Class](11-class-diagram.md), [12 Sequence](12-sequence-diagrams.md), [13 Architecture](13-system-architecture.md), [14 API Design](14-api-design.md).
+**Temel girdiler:** [01 Project Overview](../analysis/project-overview.md), [03 Functional Requirements](../analysis/functional-requirements.md), [04 NFR](../analysis/non-functional-requirements.md), [09 RBAC](../architecture/rbac-permission-matrix.md), [10 ER](../architecture/er-diagram.md), [11 Class](../architecture/class-diagram.md), [12 Sequence](../architecture/sequence-diagrams.md), [13 Architecture](../architecture/system-architecture.md), [14 API Design](../architecture/api-design.md).
 
 **Ekler:** [İş listesi CSV](15-development-roadmap/backlog.csv), [API implementasyon matrisi CSV](15-development-roadmap/api-implementation-matrix.csv). Bunlar GitHub issue açmak için hazırlık listeleridir; GitHub'a gönderilmedi. Durumları yeni roadmap işleri için NOT_STARTED; mevcut Angular prototipinin tamamlanmış ekranlarını yok saymaz.
 
@@ -428,7 +428,7 @@ Viewer geçmiş, yönetici rol verme, privacy ve görev görünürlüğü varsay
 
 ## 8. Test ve üretim kabul kapısı
 
-32 API-T planı [14 API kabul testleri](14-api-design/acceptance-tests.md)'nde; 20 RB, 12 ST, 19 SQ, 12 QT testleri ilgili dokümanlarda. Birbirleriyle örtüşebilir; sayı toplamı benzersiz otomatik test sayısı değildir.
+32 API-T planı [14 API kabul testleri](../architecture/api-design/acceptance-tests.md)'nde; 20 RB, 12 ST, 19 SQ, 12 QT testleri ilgili dokümanlarda. Birbirleriyle örtüşebilir; sayı toplamı benzersiz otomatik test sayısı değildir.
 
 | Kontrol | Ne zaman | Başarı koşulu |
 |---|---|---|

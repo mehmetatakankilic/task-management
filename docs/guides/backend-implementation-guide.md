@@ -3,7 +3,7 @@
 **Proje:** Task Management Platform  
 **Tarih:** 13 Aralık 2026  
 **Sürüm:** 1.0 — Uygulama planı, tamamlanmış backend raporu değildir.  
-**Önerilen konum:** `docs/16-backend-implementation-guide.md`
+**Önerilen konum:** `docs/guides/backend-implementation-guide.md`
 
 Bu belge, 01–15 analiz ve tasarım dokümanlarından sonra doğrudan kodlama aşamasında kullanılacaktır. Amacımız Angular ile hazırlanan görev yönetimi platformunun mock verilerini adım adım gerçek Spring Boot API'leriyle değiştirmektir. Yeni bir ürün tasarlamıyoruz; mevcut ER modeli, iş kuralları ve OpenAPI sözleşmesini uyguluyoruz.
 
@@ -30,17 +30,17 @@ Bu belge, 01–15 analiz ve tasarım dokümanlarından sonra doğrudan kodlama a
 
 | Referans | Kullanım |
 |---|---|
-| [03 — Functional Requirements](03-functional-requirements.md) | Fonksiyonel kapsam |
-| [04 — Non-functional Requirements](04-non-functional-requirements.md) | Güvenlik, erişilebilirlik, performans ve işletim |
-| [08 — State Machine](08-state-machine-diagrams.md) | Geçerli görev, teslim ve diğer durum geçişleri |
-| [09 — RBAC Matrix](09-rbac-permission-matrix.md) | İzin, rol verme, tenant/proje sınırları |
-| [10 — ER Diagram](10-er-diagram.md), [SQL taslağı](10-er-diagram/schema-draft.sql) | 15 tablonun şeması ve kısıtları |
-| [11 — Class Diagram](11-class-diagram.md) | Domain modeli |
-| [12 — Sequence Diagrams](12-sequence-diagrams.md) | Kullanım senaryosu akışları |
-| [13 — Architecture](13-system-architecture.md) | Modular Monolith, oturum, transaction ve dağıtım kararları |
-| [14 — API Design](14-api-design.md), [OpenAPI YAML](14-api-design/openapi.yaml) | 69 operasyon, 71 şema; DTO ve HTTP kontratı |
-| [14 — Acceptance Tests](14-api-design/acceptance-tests.md) | API-T01–T32 kabul senaryoları |
-| [15 — Development Roadmap](15-development-roadmap.md) | P00–P09 ve DEV-001–033 iş sırası |
+| [03 — Functional Requirements](../analysis/functional-requirements.md) | Fonksiyonel kapsam |
+| [04 — Non-functional Requirements](../analysis/non-functional-requirements.md) | Güvenlik, erişilebilirlik, performans ve işletim |
+| [08 — State Machine](../architecture/state-machine-diagrams.md) | Geçerli görev, teslim ve diğer durum geçişleri |
+| [09 — RBAC Matrix](../architecture/rbac-permission-matrix.md) | İzin, rol verme, tenant/proje sınırları |
+| [10 — ER Diagram](../architecture/er-diagram.md), [SQL taslağı](../architecture/er-diagram/schema-draft.sql) | 15 tablonun şeması ve kısıtları |
+| [11 — Class Diagram](../architecture/class-diagram.md) | Domain modeli |
+| [12 — Sequence Diagrams](../architecture/sequence-diagrams.md) | Kullanım senaryosu akışları |
+| [13 — Architecture](../architecture/system-architecture.md) | Modular Monolith, oturum, transaction ve dağıtım kararları |
+| [14 — API Design](../architecture/api-design.md), [OpenAPI YAML](../architecture/api-design/openapi.yaml) | 69 operasyon, 71 şema; DTO ve HTTP kontratı |
+| [14 — Acceptance Tests](../architecture/api-design/acceptance-tests.md) | API-T01–T32 kabul senaryoları |
+| [15 — Development Roadmap](development-roadmap.md) | P00–P09 ve DEV-001–033 iş sırası |
 
 OpenAPI, SQL ve iş kuralları arasında çelişki bulunursa sessizce yeni bir kural uydurulmaz. Önce değişiklik kararı belgelenir; gerekiyorsa kontrat, frontend ve migration birlikte revize edilir. Bu rehber 15. dokümanı değiştirmez; backend uygulamasına yönelik ayrıntılı çalışma sırasıdır.
 
@@ -218,7 +218,7 @@ Tüm entity'leri oluşturup sonra tüm repository'leri ve controller'ları yazma
 
 **B. Migration**
 
-- [ ] `docs/10-er-diagram/schema-draft.sql` incele; tablo ve constraint'leri rastgele değiştirme.
+- [ ] `docs/architecture/er-diagram/schema-draft.sql` incele; tablo ve constraint'leri rastgele değiştirme.
 - [ ] Gerçek PostgreSQL'de temiz şema testi; geçerli hale gelen taslağı `backend/src/main/resources/db/migration/V1__initial_schema.sql` olarak sabitle.
 - [ ] 15 iş tablosunun, FK/CHECK/unique/partial index ve gerekli scope kısıtlarının oluştuğunu doğrula. Flyway'in kendi history tablosu bu 15'e dahil değildir.
 - [ ] İkinci startup migration tekrar çalıştırmamalı; paylaşılmış V1'i sonradan değiştirme, yeni migration kullan.
@@ -377,8 +377,8 @@ git status --short
 git branch --show-current
 Test-Path .\backend\pom.xml
 Test-Path .\frontend\package.json
-Test-Path .\docs\10-er-diagram\schema-draft.sql
-Test-Path .\docs\14-api-design\openapi.yaml
+Test-Path .\docs\architecture\er-diagram\schema-draft.sql
+Test-Path .\docs\architecture\api-design\openapi.yaml
 ```
 
 Eksik path varsa önce klasör düzenini kontrol et. Nested .git varsa geçmişi incelemeden silme. Proje sınıfı `TaskManagementApplication` ve test referanslarını doğrula.
