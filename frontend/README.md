@@ -13,7 +13,7 @@
 ## Teknoloji Yığını
 
 - **Frontend:** Angular 20.3 (Standalone Components, Signals, Lazy Loading), TypeScript 5.9, SCSS, Angular CDK, Reactive Forms, RxJS, `lucide-angular`
-- **Planlanan Backend:** Java Spring Boot (Modular Monolith) + PostgreSQL (`docs/10–14`)
+- **Backend:** Java 21 + Spring Boot 4.2.0 (`../backend/README.md`) + PostgreSQL 17 *(Frontend şu an mock veriyle çalışır; `/api` proxy, CSRF ve RFC 9457 interceptor'ları gerçek API entegrasyonuna hazırdır)*
 
 ## Kurulum ve Çalıştırma
 

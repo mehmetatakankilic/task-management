@@ -1,6 +1,16 @@
 # Dokümantasyon İndeksi
 
-Proje dokümantasyonu üç ana klasörde düzenlenmiştir:
+TaskFlow monorepo dokümantasyonu üç ana klasörde düzenlenmiştir.
+
+## Yeni Geliştirici İçin Hızlı Okuma Sırası
+
+1. [Proje Genel Bakış (Kök README)](../README.md) — Monorepo yapısı, güncel durum ve hızlı kurulum
+2. [System Architecture](architecture/system-architecture.md) — Mimari kararlar (ADR), oturum/CSRF, transaction ve izolasyon
+3. [RBAC Permission Matrix](architecture/rbac-permission-matrix.md) — Platform, Workspace ve Project rolleri ile 17 proje ayarı
+4. [API Design](architecture/api-design.md) & [OpenAPI 3.1](architecture/api-design/openapi.yaml) — 69 endpoint, DTO ve RFC 9457 hata sözleşmesi
+5. Uygulama detayları: [Frontend README](../frontend/README.md) · [Backend README](../backend/README.md) · [Backend İlerleme Durumu](../backend/docs/README.md)
+
+---
 
 ## 1. Mimari & Teknik Kontratlar (`docs/architecture/`)
 Kod ile birlikte yaşayan, frontend ve backend arasında ortak sözleşme niteliğindeki belgeler:
