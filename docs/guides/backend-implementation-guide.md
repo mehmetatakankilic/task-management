@@ -93,19 +93,16 @@ task-management/
 
 ### 3.2 Backend paketleri
 
+> **Uygulama Notu (Paketleme Tercihi):** Kök paket yapısında okunabilirlik ve Clean Architecture katman ayrımını net tutmak için **katman bazlı üst paketler** (`api/`, `application/`, `domain/`, `infrastructure/`, `shared/`) kullanılmaktadır; iş alanları (`identity`, `authorization`, `workspace`, `project`, `invitation`, `task`, `review`, `audit`, `platform`) bu katmanların içinde alt paketler olarak açılır. Bölüm 3.3'teki bağımlılık yönü (`api -> application -> domain <- infrastructure`) ve modül veri sahipliği kuralları aynen geçerlidir.
+
 ```text
 com.mehmetatakankilic.taskmanagement/
 ├── TaskManagementApplication.java
-├── identity/               # users, auth_tokens, user_sessions
-├── authorization/          # actor context, scope, permission, role grant
-├── workspace/              # workspaces, workspace_settings, workspace_members
-├── project/                # projects, project_settings, project_members
-├── invitation/             # invitations
-├── task/                   # tasks, task_progress_notes, task_submissions, task_reviews
-├── review/                 # inceleme use case'leri, task public portları
-├── audit/                  # activity_logs
-├── platform/               # platform operasyonları
-└── shared/                 # error, paging, clock, temel tipler
+├── api/                    # REST controller'lar ve HTTP request/response DTO'ları (özellik bazlı alt paketler)
+├── application/            # Use case servisleri, transaction, yetki kontrolleri ve portlar
+├── domain/                 # Saf Java iş modelleri, durum geçiş kuralları ve domain hataları
+├── infrastructure/         # PostgreSQL/JPA persistence adapter'ları, Spring Security ve harici entegrasyonlar
+└── shared/                 # RFC 9457 error, PageResponse, UTC Clock, request correlation
 ```
 
 Review, Task modülünün veri sahipliğini devralmaz. Platform diğer modüllerin açık portlarını çağırır. Shared, tüm iş kurallarının toplandığı genel bir yardımcı klasöre dönüşmemeli.

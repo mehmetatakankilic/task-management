@@ -1,0 +1,10 @@
+# Normalize line endings across Windows, macOS, Linux, and Docker
+* text=auto eol=lf
+
+# Windows-only scripts must keep CRLF
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Shell scripts and Maven wrapper must keep LF
+*.sh text eol=lf
+mvnw text eol=lf
