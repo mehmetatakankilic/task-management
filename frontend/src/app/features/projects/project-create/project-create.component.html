@@ -11,17 +11,29 @@
         <p>Aktif Workspace ({{ store.activeWorkspace().name }}) içinde yeni proje oluşturun.</p>
       </div>
 
+      @if (errorMessage()) {
+        <div class="error-banner" role="alert" style="color:#dc2626;font-size:12.5px;margin-bottom:10px;">
+          {{ errorMessage() }}
+        </div>
+      }
+
       <div class="form-grid">
         <div class="form-field span-2">
           <label for="name">Proje Adı *</label>
           <input id="name" type="text" formControlName="name" placeholder="Ör: ClimateTogether" />
+          @if (form.controls.name.touched && form.controls.name.invalid) {
+            <small style="color:#dc2626;font-size:11.5px;">Proje adı en az 2 karakter olmalıdır.</small>
+          }
         </div>
         <div class="form-field">
           <label for="code">Proje Kodu *</label>
-          <input id="code" type="text" formControlName="code" placeholder="Ör: CT" maxlength="16" />
+          <input id="code" type="text" formControlName="code" placeholder="Ör: CT (2-16 harf/rakam)" maxlength="16" />
+          @if (form.controls.code.touched && form.controls.code.invalid) {
+            <small style="color:#dc2626;font-size:11.5px;">Harfle başlamalı, 2-16 harf/rakam olmalı (tire/boşluk yok, ör: CT veya TF1).</small>
+          }
         </div>
         <div class="form-field span-3">
-          <label for="description">Açıklama *</label>
+          <label for="description">Açıklama</label>
           <textarea id="description" rows="3" formControlName="description"></textarea>
         </div>
         <div class="form-field">
@@ -38,7 +50,7 @@
         </div>
         <div class="form-field span-2">
           <label for="repositoryUrl">Repository URL</label>
-          <input id="repositoryUrl" type="url" formControlName="repositoryUrl" placeholder="https://gitlab.com/..." />
+          <input id="repositoryUrl" type="text" formControlName="repositoryUrl" placeholder="https://gitlab.com/..." />
         </div>
         <div class="form-field">
           <label>Renk</label>

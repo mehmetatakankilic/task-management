@@ -30,20 +30,20 @@ import {
   WorkspaceRole,
   WorkspaceSettings,
 } from '../models';
-import {
-  MOCK_ACTIVITIES,
-  MOCK_INVITATIONS,
-  MOCK_PROJECTS,
-  MOCK_PROJECT_MEMBERS,
-  MOCK_REVIEWS,
-  MOCK_SUBMISSIONS,
-  MOCK_TASKS,
-  MOCK_USERS,
-  MOCK_WORKSPACES,
-  MOCK_WORKSPACE_MEMBERS,
-} from '../../mocks';
 import { AuthService } from './auth.service';
 import { LayoutService } from './layout.service';
+
+const EMPTY_WORKSPACE: Workspace = {
+  id: '',
+  name: 'Çalışma Alanı',
+  slug: '',
+  description: '',
+  color: '#4f46e5',
+  ownerId: '',
+  settings: { name: 'Çalışma Alanı', allowExternalProjectInvitations: false },
+  createdAt: '',
+  updatedAt: '',
+};
 
 @Injectable({
   providedIn: 'root',
@@ -52,18 +52,18 @@ export class WorkspaceStoreService {
   private readonly auth = inject(AuthService);
   private readonly layout = inject(LayoutService);
 
-  readonly users = signal<User[]>(MOCK_USERS);
-  readonly workspaces = signal<Workspace[]>(MOCK_WORKSPACES);
-  readonly workspaceMembers = signal<WorkspaceMember[]>(MOCK_WORKSPACE_MEMBERS);
-  readonly invitations = signal<Invitation[]>(MOCK_INVITATIONS);
-  readonly projects = signal<Project[]>(MOCK_PROJECTS);
-  readonly projectMembers = signal<ProjectMember[]>(MOCK_PROJECT_MEMBERS);
-  readonly tasks = signal<Task[]>(MOCK_TASKS);
-  readonly submissions = signal<TaskSubmission[]>(MOCK_SUBMISSIONS);
-  readonly reviews = signal<TaskReview[]>(MOCK_REVIEWS);
-  readonly activities = signal<Activity[]>(MOCK_ACTIVITIES);
+  readonly users = signal<User[]>([]);
+  readonly workspaces = signal<Workspace[]>([]);
+  readonly workspaceMembers = signal<WorkspaceMember[]>([]);
+  readonly invitations = signal<Invitation[]>([]);
+  readonly projects = signal<Project[]>([]);
+  readonly projectMembers = signal<ProjectMember[]>([]);
+  readonly tasks = signal<Task[]>([]);
+  readonly submissions = signal<TaskSubmission[]>([]);
+  readonly reviews = signal<TaskReview[]>([]);
+  readonly activities = signal<Activity[]>([]);
 
-  readonly activeWorkspaceId = signal<string>(MOCK_WORKSPACES[0].id);
+  readonly activeWorkspaceId = signal<string>('');
   readonly activeProjectId = signal<string | null>(null);
 
   /** Kullanıcının aktif üyesi olduğu Workspace'ler (PLATFORM_ADMIN sadece metadata görür) */
@@ -77,11 +77,12 @@ export class WorkspaceStoreService {
     return this.workspaces().filter((w) => allowed.has(w.id));
   });
 
-  readonly activeWorkspace = computed(
+  readonly activeWorkspace = computed<Workspace>(
     () =>
       this.workspaces().find((w) => w.id === this.activeWorkspaceId()) ??
       this.userWorkspaces()[0] ??
-      this.workspaces()[0]
+      this.workspaces()[0] ??
+      EMPTY_WORKSPACE
   );
 
   readonly activeProject = computed(() => {
@@ -214,7 +215,7 @@ export class WorkspaceStoreService {
   }
 
   getDefaultWorkspaceId(): string {
-    return this.userWorkspaces()[0]?.id ?? this.workspaces()[0].id;
+    return this.userWorkspaces()[0]?.id ?? this.workspaces()[0]?.id ?? '';
   }
 
   getUserById(id?: string | null): User | undefined {

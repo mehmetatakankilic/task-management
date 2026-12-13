@@ -70,18 +70,20 @@ export class NavbarComponent {
     this.userMenuOpen.update((open) => !open);
   }
 
-  switchDemoUser(userId: string): void {
-    this.auth.loginAs(userId, this.store.users());
-    const defaultWs = this.store.getDefaultWorkspaceId();
-    this.store.setActiveWorkspace(defaultWs);
-    this.store.setActiveProject(null);
+  goToProfile(): void {
     this.closeMenus();
-    this.router.navigate(['/workspaces', defaultWs, 'dashboard']);
+    this.router.navigateByUrl('/profile');
   }
 
   logout(): void {
-    this.auth.logout();
     this.closeMenus();
+    if (this.auth.apiMode()) {
+      this.auth.logoutWithApi().subscribe(() => {
+        this.router.navigateByUrl('/login');
+      });
+      return;
+    }
+    this.auth.logout();
     this.router.navigateByUrl('/login');
   }
 

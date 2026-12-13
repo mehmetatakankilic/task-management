@@ -50,6 +50,10 @@
   }
 
   <div class="footer-links">
-    <a class="text-link" routerLink="/login">Giriş ekranına dön</a>
+    @if (auth.isAuthenticated()) {
+      <a class="text-link" routerLink="/profile">Uygulamaya dön</a>
+    } @else {
+      <a class="text-link" routerLink="/login">Giriş ekranına dön</a>
+    }
   </div>
 </div>

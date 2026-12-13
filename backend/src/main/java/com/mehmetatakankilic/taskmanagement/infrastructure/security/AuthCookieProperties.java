@@ -3,9 +3,10 @@ package com.mehmetatakankilic.taskmanagement.infrastructure.security;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.Duration;
+import java.util.List;
 
 /**
- * Security cookie and session TTL settings configured via {@code app.security.*}.
+ * Security cookie, CORS allowlist, and session TTL settings configured via {@code app.security.*}.
  */
 @ConfigurationProperties(prefix = "app.security")
 public class AuthCookieProperties {
@@ -15,6 +16,7 @@ public class AuthCookieProperties {
     private long sessionTtlHours = 12;
     private long emailVerifyTtlHours = 24;
     private long passwordResetTtlMinutes = 60;
+    private List<String> allowedOrigins = List.of("http://localhost:4200");
 
     public String getSessionCookieName() {
         return sessionCookieName;
@@ -66,5 +68,13 @@ public class AuthCookieProperties {
 
     public Duration passwordResetTtl() {
         return Duration.ofMinutes(passwordResetTtlMinutes);
+    }
+
+    public List<String> getAllowedOrigins() {
+        return allowedOrigins;
+    }
+
+    public void setAllowedOrigins(List<String> allowedOrigins) {
+        this.allowedOrigins = allowedOrigins == null ? List.of() : List.copyOf(allowedOrigins);
     }
 }

@@ -35,6 +35,14 @@ export const problemDetailInterceptor: HttpInterceptorFn = (req, next) => {
         retryAfterSeconds: Number.isNaN(retryAfterSeconds) ? undefined : retryAfterSeconds,
       };
 
+      const isSilentSessionCheck =
+        err.status === 401 && req.method === 'GET' && req.url.includes('/auth/session');
+
+      if (isSilentSessionCheck) {
+        auth.logout();
+        return throwError(() => normalized);
+      }
+
       if (err.status === 401 && !req.url.includes('/auth/login')) {
         auth.logout();
         router.navigateByUrl('/login');

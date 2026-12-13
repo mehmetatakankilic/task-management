@@ -1,7 +1,30 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormBuilder,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ArrowRight, CheckCircle2, Layers, LucideAngularModule } from 'lucide-angular';
+import {
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Layers,
+  LucideAngularModule,
+} from 'lucide-angular';
+import { AuthService } from '../../../core/services/auth.service';
+
+function passwordMatchValidator(group: AbstractControl): ValidationErrors | null {
+  const pw = group.get('password')?.value ?? '';
+  const confirm = group.get('confirmPassword')?.value ?? '';
+  if (!confirm) return null;
+  return pw === confirm ? null : { passwordMismatch: true };
+}
 
 @Component({
   selector: 'app-register',
@@ -12,24 +35,73 @@ import { ArrowRight, CheckCircle2, Layers, LucideAngularModule } from 'lucide-an
 })
 export class RegisterComponent {
   private readonly fb = inject(FormBuilder);
+  private readonly auth = inject(AuthService);
+
   readonly brandIcon = Layers;
   readonly arrowIcon = ArrowRight;
   readonly checkIcon = CheckCircle2;
+  readonly tickIcon = Check;
+  readonly eyeIcon = Eye;
+  readonly eyeOffIcon = EyeOff;
 
   readonly submitted = signal(false);
+  readonly submitting = signal(false);
+  readonly errorMessage = signal<string | null>(null);
+  readonly showPassword = signal(false);
+  readonly showConfirmPassword = signal(false);
 
-  readonly form = this.fb.nonNullable.group({
-    fullName: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(160)]],
-    email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
-    password: ['', [Validators.required, Validators.minLength(12), Validators.maxLength(128)]],
-  });
+  readonly form = this.fb.nonNullable.group(
+    {
+      fullName: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(160)]],
+      email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
+      password: ['', [Validators.required, Validators.minLength(12), Validators.maxLength(128)]],
+      confirmPassword: ['', [Validators.required]],
+    },
+    { validators: passwordMatchValidator }
+  );
+
+  get passwordValue(): string {
+    return this.form.controls.password.value;
+  }
+
+  get hasMinLength(): boolean {
+    return this.passwordValue.length >= 12;
+  }
+
+  get hasUpperAndLower(): boolean {
+    return /[A-Z]/.test(this.passwordValue) && /[a-z]/.test(this.passwordValue);
+  }
+
+  get hasDigit(): boolean {
+    return /\d/.test(this.passwordValue);
+  }
+
+  get hasPunctuation(): boolean {
+    return /[^A-Za-z0-9\s]/.test(this.passwordValue);
+  }
 
   onSubmit(): void {
-    if (this.form.invalid) {
+    if (this.form.invalid || this.submitting()) {
       this.form.markAllAsTouched();
       return;
     }
-    // Non-enumerating 202 response per docs/14 & SD-01
-    this.submitted.set(true);
+    this.errorMessage.set(null);
+    this.submitting.set(true);
+
+    const { fullName, email, password } = this.form.getRawValue();
+    this.auth.registerWithApi({ fullName, email, password }).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        this.submitted.set(true);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.submitting.set(false);
+        if (err.status === 0 || err.status === 502 || err.status === 504) {
+          this.errorMessage.set('Backend sunucusuna ulaşılamıyor. Sunucunun çalıştığını kontrol edin.');
+          return;
+        }
+        this.errorMessage.set(err.error?.detail ?? err.message ?? 'Kayıt işlemi tamamlanamadı.');
+      },
+    });
   }
 }

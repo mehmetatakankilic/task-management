@@ -1,7 +1,19 @@
-import { Component, inject } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { ArrowRight, Layers, LucideAngularModule } from 'lucide-angular';
+import {
+  AlertCircle,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  GitPullRequest,
+  Layers,
+  LucideAngularModule,
+  ShieldCheck,
+  SlidersHorizontal,
+} from 'lucide-angular';
+import { ApiSyncService } from '../../../core/services/api-sync.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { WorkspaceStoreService } from '../../../core/services/workspace-store.service';
 
@@ -15,57 +27,77 @@ import { WorkspaceStoreService } from '../../../core/services/workspace-store.se
 export class LoginComponent {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
+  private readonly apiSync = inject(ApiSyncService);
   private readonly store = inject(WorkspaceStoreService);
   private readonly router = inject(Router);
 
   readonly brandIcon = Layers;
   readonly arrowIcon = ArrowRight;
+  readonly alertIcon = AlertCircle;
+  readonly eyeIcon = Eye;
+  readonly eyeOffIcon = EyeOff;
 
-  readonly demoAccounts = [
+  readonly showPassword = signal(false);
+
+  readonly highlights = [
     {
-      id: 'usr-1',
-      name: 'Mehmet Atakan',
-      initials: 'MA',
-      color: '#4f46e5',
-      summary: 'Platform Admin · TaskFlow Owner · 3G Vakfı Tech Lead',
+      icon: ShieldCheck,
+      title: 'Kapsam Bazlı Yetkilendirme (Scoped RBAC)',
+      desc: 'Tek hesapla birden fazla Workspace ve projede izole rollerle güvenli çalışma.',
     },
     {
-      id: 'usr-2',
-      name: 'Zeynep Kaya',
-      initials: 'ZK',
-      color: '#0ea5e9',
-      summary: 'TaskFlow Admin · 3G Vakfı Owner · ClimateTogether PM',
+      icon: SlidersHorizontal,
+      title: 'Projeye Özel 17 İş Akışı Kuralı',
+      desc: 'Onay zorunluluğu, teslim notu, branch/MR politikaları ve rol izinleri her proje için ayrı.',
     },
     {
-      id: 'usr-3',
-      name: 'Emre Yılmaz',
-      initials: 'EY',
-      color: '#10b981',
-      summary: 'TaskFlow & 3G Vakfı Member · Geliştirici',
+      icon: GitPullRequest,
+      title: 'Kontrollü Görev ve İnceleme Yaşam Döngüsü',
+      desc: 'Optimistic locking, denetim geçmişi ve bağımsız inceleme garantisiyle uçtan uca takip.',
     },
   ];
 
+  readonly errorMessage = signal<string | null>(null);
+  readonly submitting = signal(false);
+
   readonly form = this.fb.nonNullable.group({
-    email: ['mehmet@taskflow.dev', [Validators.required, Validators.email]],
-    password: ['123456', [Validators.required, Validators.minLength(6)]],
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', [Validators.required, Validators.minLength(6)]],
   });
 
   onSubmit(): void {
-    if (this.form.invalid) return;
+    if (this.form.invalid || this.submitting()) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    this.errorMessage.set(null);
+    this.submitting.set(true);
     const { email, password } = this.form.getRawValue();
-    this.auth.login(email, password);
-    this.navigateToDefaultWorkspace();
-  }
 
-  quickLogin(userId: string): void {
-    this.auth.loginAs(userId);
-    this.navigateToDefaultWorkspace();
-  }
-
-  private navigateToDefaultWorkspace(): void {
-    const wsId = this.store.getDefaultWorkspaceId();
-    this.store.setActiveWorkspace(wsId);
-    this.store.setActiveProject(null);
-    this.router.navigate(['/workspaces', wsId, 'dashboard']);
+    this.auth.loginWithApi(email, password).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        this.apiSync.syncWorkspaces().subscribe({
+          next: (workspaces) => {
+            const firstWs = workspaces[0];
+            if (firstWs) {
+              this.apiSync.syncWorkspace(firstWs.id).subscribe();
+              this.router.navigate(['/workspaces', firstWs.id, 'dashboard']);
+            } else {
+              this.router.navigate(['/profile']);
+            }
+          },
+          error: () => this.router.navigate(['/profile']),
+        });
+      },
+      error: (err: HttpErrorResponse) => {
+        this.submitting.set(false);
+        if (err.status === 0 || err.status === 502 || err.status === 504) {
+          this.errorMessage.set('Backend sunucusuna ulaşılamıyor. Sunucunun çalıştığını kontrol edin.');
+          return;
+        }
+        this.errorMessage.set(err.error?.detail ?? 'E-posta veya şifre hatalı.');
+      },
+    });
   }
 }

@@ -326,6 +326,6 @@ export const routes: Routes = [
     ],
   },
 
-  { path: '', redirectTo: 'workspaces/ws-1/dashboard', pathMatch: 'full' },
-  { path: '**', redirectTo: 'workspaces/ws-1/dashboard' },
+  { path: '', redirectTo: 'profile', pathMatch: 'full' },
+  { path: '**', redirectTo: 'profile' },
 ];

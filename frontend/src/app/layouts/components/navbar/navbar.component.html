@@ -67,21 +67,9 @@
           </div>
           <div class="dropdown-divider"></div>
 
-          <div class="switcher-label">
-            <lucide-icon [img]="switchIcon" [size]="12"></lucide-icon>
-            <span>Hesap Değiştir (Demo)</span>
-          </div>
-          @for (u of quickSwitchUsers; track u.id) {
-            <button
-              type="button"
-              class="dropdown-item switcher-item"
-              [class.current]="u.id === auth.currentUser().id"
-              (click)="switchDemoUser(u.id)"
-            >
-              <span class="mini-dot" [style.background-color]="u.avatarColor ?? '#4f46e5'"></span>
-              <span>{{ u.fullName }}</span>
-            </button>
-          }
+          <button type="button" class="dropdown-item" (click)="goToProfile()">
+            <span>Profilim</span>
+          </button>
 
           <div class="dropdown-divider"></div>
           <button type="button" class="dropdown-item danger" (click)="logout()">

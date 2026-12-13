@@ -1,0 +1,12 @@
+# Graphify ignore rules for TaskFlow monorepo
+# Keeps the knowledge graph focused on source code, SQL schemas, OpenAPI, and docs
+
+package.json
+frontend/dist/
+frontend/.angular/
+frontend/coverage/
+frontend/node_modules/
+backend/target/
+backend/.mvn/
+.vscode/
+.idea/

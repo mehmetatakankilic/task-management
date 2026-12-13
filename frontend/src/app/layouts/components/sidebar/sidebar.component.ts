@@ -156,7 +156,16 @@ export class SidebarComponent {
       return items;
     }
 
-    // Workspace scope
+    // Workspace scope: if the user has no workspaces yet, only show non-workspace routes
+    if (!wsId || this.store.userWorkspaces().length === 0) {
+      return [
+        { label: 'Profilim', route: ['/profile'], icon: UserCog },
+        { label: 'Tüm Görevlerim', route: ['/my-tasks'], icon: CheckSquare },
+        { label: 'Workspace Oluştur', route: ['/workspaces', 'create'], icon: Plus },
+        { label: 'Davet Kodu', route: ['/invitations', 'accept'], icon: MailPlus },
+      ];
+    }
+
     const wsItems: NavItem[] = [
       { label: 'Genel Bakış', route: ['/workspaces', wsId, 'dashboard'], icon: LayoutDashboard },
       { label: 'Projeler', route: ['/workspaces', wsId, 'projects'], icon: FolderKanban },

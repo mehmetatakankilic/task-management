@@ -1,11 +1,13 @@
 import { inject } from '@angular/core';
 import { ActivatedRouteSnapshot, CanActivateFn, Router } from '@angular/router';
+import { ApiSyncService } from '../services/api-sync.service';
 import { AuthService } from '../services/auth.service';
 import { WorkspaceStoreService } from '../services/workspace-store.service';
 import { WorkspaceRole } from '../models';
 
 export const platformGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
+  const apiSync = inject(ApiSyncService);
   const store = inject(WorkspaceStoreService);
   const router = inject(Router);
 
@@ -14,13 +16,20 @@ export const platformGuard: CanActivateFn = () => {
   }
   if (auth.isPlatformAdmin()) {
     store.setActiveProject(null);
+    if (auth.apiMode()) {
+      apiSync.syncPlatform().subscribe();
+    }
     return true;
   }
-  return router.createUrlTree(['/workspaces', store.getDefaultWorkspaceId(), 'dashboard']);
+  const defaultWs = store.getDefaultWorkspaceId();
+  return defaultWs
+    ? router.createUrlTree(['/workspaces', defaultWs, 'dashboard'])
+    : router.createUrlTree(['/profile']);
 };
 
 export const workspaceGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
   const auth = inject(AuthService);
+  const apiSync = inject(ApiSyncService);
   const store = inject(WorkspaceStoreService);
   const router = inject(Router);
 
@@ -28,18 +37,28 @@ export const workspaceGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => 
     return router.createUrlTree(['/login']);
   }
 
+  const fallback = () => {
+    const defaultWs = store.getDefaultWorkspaceId();
+    return defaultWs
+      ? router.createUrlTree(['/workspaces', defaultWs, 'dashboard'])
+      : router.createUrlTree(['/profile']);
+  };
+
   const workspaceId = route.paramMap.get('workspaceId');
   if (!workspaceId || !store.getWorkspaceById(workspaceId)) {
-    return router.createUrlTree(['/workspaces', store.getDefaultWorkspaceId(), 'dashboard']);
+    return fallback();
   }
 
   if (store.getWorkspaceRole(workspaceId) === null) {
-    return router.createUrlTree(['/workspaces', store.getDefaultWorkspaceId(), 'dashboard']);
+    return fallback();
   }
 
   store.setActiveWorkspace(workspaceId);
   if (!route.paramMap.get('projectId')) {
     store.setActiveProject(null);
+  }
+  if (auth.apiMode()) {
+    apiSync.syncWorkspace(workspaceId).subscribe();
   }
   return true;
 };
@@ -50,6 +69,7 @@ export const workspaceGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => 
  */
 export const projectGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
   const auth = inject(AuthService);
+  const apiSync = inject(ApiSyncService);
   const store = inject(WorkspaceStoreService);
   const router = inject(Router);
 
@@ -75,5 +95,8 @@ export const projectGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
 
   store.setActiveWorkspace(workspaceId);
   store.setActiveProject(project.id);
+  if (auth.apiMode()) {
+    apiSync.syncProject(workspaceId, project.id).subscribe();
+  }
   return true;
 };

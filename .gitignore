@@ -56,3 +56,7 @@ replay_pid*
 docs/local/
 *.local.md
 *.pdf
+
+# Developer Knowledge Graph (Graphify generated outputs & cache)
+graphify-out/
+.graphify/

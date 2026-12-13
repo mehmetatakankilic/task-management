@@ -25,6 +25,10 @@
       <a class="text-link" routerLink="/login">Giriş ekranına dön</a>
     </div>
   } @else {
+    @if (errorMessage()) {
+      <div class="error-banner" role="alert">{{ errorMessage() }}</div>
+    }
+
     <form class="auth-form" [formGroup]="form" (ngSubmit)="onSubmit()">
       <div class="form-field">
         <label for="fullName">Ad Soyad *</label>
@@ -43,15 +47,80 @@
       </div>
 
       <div class="form-field">
-        <label for="password">Şifre (en az 12 karakter) *</label>
-        <input id="password" type="password" formControlName="password" placeholder="En az 12 karakter" />
+        <label for="password">Şifre *</label>
+        <div class="password-wrap">
+          <input
+            id="password"
+            [type]="showPassword() ? 'text' : 'password'"
+            formControlName="password"
+            autocomplete="new-password"
+            placeholder="En az 12 karakter"
+          />
+          <button
+            type="button"
+            class="pw-toggle"
+            (click)="showPassword.set(!showPassword())"
+            [attr.aria-label]="showPassword() ? 'Şifreyi gizle' : 'Şifreyi göster'"
+          >
+            <lucide-icon [img]="showPassword() ? eyeOffIcon : eyeIcon" [size]="16"></lucide-icon>
+          </button>
+        </div>
+
+        <ul class="pw-rules">
+          <li [class.ok]="hasMinLength">
+            <lucide-icon [img]="tickIcon" [size]="12"></lucide-icon>
+            <span>En az 12 karakter (zorunlu)</span>
+          </li>
+          <li [class.ok]="hasUpperAndLower">
+            <lucide-icon [img]="tickIcon" [size]="12"></lucide-icon>
+            <span>Büyük ve küçük harf (önerilen)</span>
+          </li>
+          <li [class.ok]="hasDigit">
+            <lucide-icon [img]="tickIcon" [size]="12"></lucide-icon>
+            <span>Rakam (önerilen)</span>
+          </li>
+          <li [class.ok]="hasPunctuation">
+            <lucide-icon [img]="tickIcon" [size]="12"></lucide-icon>
+            <span>Noktalama / özel karakter (. ! ? @ # vb.)</span>
+          </li>
+        </ul>
+
         @if (form.controls.password.touched && form.controls.password.invalid) {
           <span class="error">Güvenlik gereği şifre 12–128 karakter arasında olmalıdır.</span>
         }
       </div>
 
-      <button type="submit" class="btn btn-primary full">
-        <span>Kayıt Ol</span>
+      <div class="form-field">
+        <label for="confirmPassword">Şifre Tekrar *</label>
+        <div class="password-wrap">
+          <input
+            id="confirmPassword"
+            [type]="showConfirmPassword() ? 'text' : 'password'"
+            formControlName="confirmPassword"
+            autocomplete="new-password"
+            placeholder="Şifrenizi tekrar girin"
+          />
+          <button
+            type="button"
+            class="pw-toggle"
+            (click)="showConfirmPassword.set(!showConfirmPassword())"
+            [attr.aria-label]="showConfirmPassword() ? 'Şifreyi gizle' : 'Şifreyi göster'"
+          >
+            <lucide-icon
+              [img]="showConfirmPassword() ? eyeOffIcon : eyeIcon"
+              [size]="16"
+            ></lucide-icon>
+          </button>
+        </div>
+        @if (form.controls.confirmPassword.touched && form.hasError('passwordMismatch')) {
+          <span class="error">Şifreler eşleşmiyor.</span>
+        } @else if (form.controls.confirmPassword.touched && form.controls.confirmPassword.invalid) {
+          <span class="error">Şifre tekrarı zorunludur.</span>
+        }
+      </div>
+
+      <button type="submit" class="btn btn-primary full" [disabled]="submitting()">
+        <span>{{ submitting() ? 'Kaydediliyor...' : 'Kayıt Ol' }}</span>
         <lucide-icon [img]="arrowIcon" [size]="15"></lucide-icon>
       </button>
     </form>
