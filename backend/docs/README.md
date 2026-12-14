@@ -4,7 +4,7 @@
 **Teknoloji:** Java 21 LTS, Spring Boot 4.2.0, Spring MVC, Spring Data JPA, Spring Security, PostgreSQL 17, Flyway, Testcontainers  
 **Güncelleme:** 14 Aralık 2026  
 
-Bu doküman, `backend/` altında tamamlanan tüm Clean Architecture katmanlarını, endpoint kataloğunu ve sıradaki altyapı/veritabanı adımlarını özetler. Ana mimari ve API sözleşmeleri için kök dizindeki [`docs/`](../../docs/README.md) klasörüne bakınız.
+Bu doküman, `backend/` altında tamamlanan tüm Clean Architecture katmanlarını, endpoint kataloğunu ve sıradaki altyapı/veritabanı adımlarını özetler. Ana mimari ve API sözleşmeleri için kök dizindeki [`docs/`](../../docs/README.md) klasörüne, yerel geliştirme test hesapları ve adım adım QA senaryoları için [`dev-test-accounts.md`](./dev-test-accounts.md) dosyasına bakınız.
 
 ---
 
