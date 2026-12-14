@@ -4,6 +4,7 @@ TaskFlow platformunun **Java 21 LTS** ve **Spring Boot 4.2.0** ile yazılmış R
 
 - Modül bazlı ilerleme ve endpoint özeti: [docs/README.md](docs/README.md)
 - Test hesapları ve QA senaryoları: [docs/dev-test-accounts.md](docs/dev-test-accounts.md)
+- Otomatik test rehberi (Unit / Integration): [docs/testing-guide.md](docs/testing-guide.md)
 
 ---
 

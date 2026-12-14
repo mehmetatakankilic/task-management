@@ -4,7 +4,7 @@
 **Teknoloji:** Java 21 LTS · Spring Boot 4.2.0 · Spring MVC · Spring Data JPA (Hibernate 7) · Spring Security · PostgreSQL · Flyway · Testcontainers
 **Güncelleme:** 15 Aralık 2026
 
-Bu doküman `backend/` altında nelerin bittiğini ve sırada ne olduğunu özetler. Kurulum ve çalıştırma için [backend/README.md](../README.md), test hesapları için [dev-test-accounts.md](dev-test-accounts.md) dosyasına bakın.
+Bu doküman `backend/` altında nelerin bittiğini ve sırada ne olduğunu özetler. Kurulum ve çalıştırma için [backend/README.md](../README.md), test hesapları için [dev-test-accounts.md](dev-test-accounts.md), otomatik test mimarisi ve çalıştırma komutları için [testing-guide.md](testing-guide.md) dosyasına bakın.
 
 ---
 
