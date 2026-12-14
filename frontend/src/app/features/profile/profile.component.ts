@@ -35,12 +35,27 @@ export class ProfileComponent {
   );
 
   readonly form = this.fb.nonNullable.group({
-    fullName: [this.user().fullName, [Validators.required, Validators.minLength(3), Validators.maxLength(160)]],
+    fullName: [
+      this.user().fullName,
+      [Validators.required, Validators.minLength(2), Validators.maxLength(160)],
+    ],
   });
 
   save(): void {
     if (this.form.invalid) return;
-    this.store.updateProfile(this.form.controls.fullName.value);
+    const fullName = this.form.controls.fullName.value.trim();
+
+    if (this.auth.apiMode()) {
+      this.auth.updateProfileWithApi(fullName).subscribe({
+        next: () => {
+          this.saved.set(true);
+          setTimeout(() => this.saved.set(false), 2500);
+        },
+      });
+      return;
+    }
+
+    this.store.updateProfile(fullName);
     this.saved.set(true);
     setTimeout(() => this.saved.set(false), 2500);
   }

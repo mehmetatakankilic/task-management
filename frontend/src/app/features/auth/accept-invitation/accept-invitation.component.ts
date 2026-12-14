@@ -6,8 +6,10 @@ import { AlertCircle, CheckCircle2, LucideAngularModule, MailOpen } from 'lucide
 import { switchMap } from 'rxjs';
 import { InvitationApiService } from '../../../core/api';
 import { CsrfService } from '../../../core/http/csrf.service';
+import { ApiSyncService } from '../../../core/services/api-sync.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { WorkspaceStoreService } from '../../../core/services/workspace-store.service';
+
+export const PENDING_INVITE_TOKEN_KEY = 'taskflow_pending_invite_token';
 
 @Component({
   selector: 'app-accept-invitation',
@@ -19,8 +21,8 @@ import { WorkspaceStoreService } from '../../../core/services/workspace-store.se
 export class AcceptInvitationComponent implements OnInit {
   readonly auth = inject(AuthService);
   private readonly invitationApi = inject(InvitationApiService);
+  private readonly apiSync = inject(ApiSyncService);
   private readonly csrf = inject(CsrfService);
-  private readonly store = inject(WorkspaceStoreService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
@@ -30,6 +32,7 @@ export class AcceptInvitationComponent implements OnInit {
   readonly alertIcon = AlertCircle;
 
   readonly tokenValid = signal<boolean | null>(null);
+  readonly invitedEmail = signal<string | null>(null);
   readonly errorMsg = signal<string | null>(null);
 
   readonly form = this.fb.nonNullable.group({
@@ -37,10 +40,13 @@ export class AcceptInvitationComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    // SD-07: Prefer URL fragment (#token=...), fallback to route param
     const hashMatch = window.location.hash.match(/token=([^&]+)/);
     const routeToken = this.route.snapshot.paramMap.get('token');
-    const token = hashMatch?.[1] ? decodeURIComponent(hashMatch[1]) : routeToken;
+    const savedToken = sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY);
+    const token = hashMatch?.[1]
+      ? decodeURIComponent(hashMatch[1])
+      : (routeToken ?? savedToken);
+
     if (token) {
       this.form.controls.token.setValue(token);
       if (hashMatch) {
@@ -60,23 +66,31 @@ export class AcceptInvitationComponent implements OnInit {
       .subscribe({
         next: (res) => {
           this.tokenValid.set(res.valid);
-          if (!res.valid) {
+          this.invitedEmail.set(res.email ?? null);
+          if (res.valid) {
+            sessionStorage.setItem(PENDING_INVITE_TOKEN_KEY, token);
+          } else {
+            sessionStorage.removeItem(PENDING_INVITE_TOKEN_KEY);
             this.errorMsg.set('Davet bağlantısı geçersiz, iptal edilmiş veya süresi dolmuş.');
           }
         },
         error: (err: HttpErrorResponse) => {
-          if (err.status === 0 || err.status === 502 || err.status === 504) {
-            const res = this.store.validateInvitationToken(token);
-            this.tokenValid.set(res.valid);
-            if (!res.valid) {
-              this.errorMsg.set('Davet bağlantısı geçersiz, iptal edilmiş veya süresi dolmuş.');
-            }
-            return;
-          }
           this.tokenValid.set(false);
-          this.errorMsg.set(err.error?.detail ?? 'Davet doğrulanamadı.');
+          this.invitedEmail.set(null);
+          this.errorMsg.set(err.error?.detail ?? err.message ?? 'Davet doğrulanamadı.');
         },
       });
+  }
+
+  goToAuth(path: '/login' | '/register'): void {
+    const token = this.form.controls.token.value.trim();
+    if (token) {
+      sessionStorage.setItem(PENDING_INVITE_TOKEN_KEY, token);
+    }
+    const email = this.invitedEmail();
+    this.router.navigate([path], {
+      queryParams: email ? { email, locked: '1' } : undefined,
+    });
   }
 
   accept(): void {
@@ -85,27 +99,28 @@ export class AcceptInvitationComponent implements OnInit {
 
     this.invitationApi.acceptInvitation(token).subscribe({
       next: (res) => {
-        if (res.workspaceId && res.projectId) {
-          this.router.navigate(['/workspaces', res.workspaceId, 'projects', res.projectId, 'overview']);
-        } else if (res.workspaceId) {
-          this.router.navigate(['/workspaces', res.workspaceId, 'dashboard']);
-        }
+        sessionStorage.removeItem(PENDING_INVITE_TOKEN_KEY);
+        this.apiSync.syncWorkspaces().subscribe({
+          next: () => {
+            if (res.workspaceId && res.projectId) {
+              this.apiSync.syncWorkspace(res.workspaceId).subscribe(() => {
+                this.router.navigate([
+                  '/workspaces',
+                  res.workspaceId,
+                  'projects',
+                  res.projectId,
+                  'overview',
+                ]);
+              });
+            } else if (res.workspaceId) {
+              this.router.navigate(['/workspaces', res.workspaceId, 'dashboard']);
+            }
+          },
+          error: () => this.router.navigate(['/profile']),
+        });
       },
       error: (err: HttpErrorResponse) => {
-        if (err.status === 0 || err.status === 502 || err.status === 504) {
-          const res = this.store.acceptInvitation(token);
-          if (!res.ok) {
-            this.errorMsg.set(res.error ?? 'Davet kabul edilemedi.');
-            return;
-          }
-          if (res.workspaceId && res.projectId) {
-            this.router.navigate(['/workspaces', res.workspaceId, 'projects', res.projectId, 'overview']);
-          } else if (res.workspaceId) {
-            this.router.navigate(['/workspaces', res.workspaceId, 'dashboard']);
-          }
-          return;
-        }
-        this.errorMsg.set(err.error?.detail ?? 'Davet kabul edilemedi.');
+        this.errorMsg.set(err.error?.detail ?? err.message ?? 'Davet kabul edilemedi.');
       },
     });
   }

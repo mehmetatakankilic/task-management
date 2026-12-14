@@ -58,6 +58,8 @@
           type="email"
           formControlName="email"
           autocomplete="email"
+          [readonly]="emailLocked()"
+          [style.opacity]="emailLocked() ? '0.75' : '1'"
           placeholder="ad@sirket.com"
         />
       </div>

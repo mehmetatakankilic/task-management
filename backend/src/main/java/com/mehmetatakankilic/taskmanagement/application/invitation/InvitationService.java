@@ -304,13 +304,17 @@ public class InvitationService {
         );
     }
 
+    public record ValidationResult(boolean valid, String email) {
+    }
+
     @Transactional(readOnly = true)
-    public boolean validateToken(String rawToken) {
+    public ValidationResult validateToken(String rawToken) {
         String hash = tokenHashingService.sha256Hex(rawToken);
         Instant now = clock.instant();
         return invitationRepository.findByTokenHash(hash)
-                .map(inv -> inv.getStatus() == InvitationStatus.PENDING && inv.getExpiresAt().isAfter(now))
-                .orElse(false);
+                .filter(inv -> inv.getStatus() == InvitationStatus.PENDING && inv.getExpiresAt().isAfter(now))
+                .map(inv -> new ValidationResult(true, inv.getEmail()))
+                .orElse(new ValidationResult(false, null));
     }
 
     @Transactional

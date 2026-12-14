@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   AlertCircle,
   ArrowRight,
@@ -15,7 +15,7 @@ import {
 } from 'lucide-angular';
 import { ApiSyncService } from '../../../core/services/api-sync.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { WorkspaceStoreService } from '../../../core/services/workspace-store.service';
+import { PENDING_INVITE_TOKEN_KEY } from '../accept-invitation/accept-invitation.component';
 
 @Component({
   selector: 'app-login',
@@ -24,11 +24,11 @@ import { WorkspaceStoreService } from '../../../core/services/workspace-store.se
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
   private readonly apiSync = inject(ApiSyncService);
-  private readonly store = inject(WorkspaceStoreService);
   private readonly router = inject(Router);
 
   readonly brandIcon = Layers;
@@ -38,6 +38,7 @@ export class LoginComponent {
   readonly eyeOffIcon = EyeOff;
 
   readonly showPassword = signal(false);
+  readonly emailLocked = signal(false);
 
   readonly highlights = [
     {
@@ -65,6 +66,17 @@ export class LoginComponent {
     password: ['', [Validators.required, Validators.minLength(6)]],
   });
 
+  ngOnInit(): void {
+    const email = this.route.snapshot.queryParamMap.get('email');
+    const locked = this.route.snapshot.queryParamMap.get('locked') === '1';
+    if (email) {
+      this.form.controls.email.setValue(email.trim());
+      if (locked) {
+        this.emailLocked.set(true);
+      }
+    }
+  }
+
   onSubmit(): void {
     if (this.form.invalid || this.submitting()) {
       this.form.markAllAsTouched();
@@ -77,6 +89,11 @@ export class LoginComponent {
     this.auth.loginWithApi(email, password).subscribe({
       next: () => {
         this.submitting.set(false);
+        const pendingInvite = sessionStorage.getItem(PENDING_INVITE_TOKEN_KEY);
+        if (pendingInvite) {
+          this.router.navigate(['/invitations/accept']);
+          return;
+        }
         this.apiSync.syncWorkspaces().subscribe({
           next: (workspaces) => {
             const firstWs = workspaces[0];

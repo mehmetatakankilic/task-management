@@ -18,6 +18,8 @@ import {
   TaskStatus,
   TaskType,
 } from '../../../core/models';
+import { TaskApiService } from '../../../core/api';
+import { ApiSyncService } from '../../../core/services/api-sync.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { WorkspaceStoreService } from '../../../core/services/workspace-store.service';
@@ -39,6 +41,8 @@ export class DeveloperBoardComponent {
   readonly store = inject(WorkspaceStoreService);
   readonly auth = inject(AuthService);
   readonly permissions = inject(PermissionService);
+  private readonly taskApi = inject(TaskApiService);
+  private readonly apiSync = inject(ApiSyncService);
 
   readonly searchIcon = Search;
   readonly branchIcon = GitBranch;
@@ -104,6 +108,16 @@ export class DeveloperBoardComponent {
   }
 
   claim(task: Task): void {
+    if (this.auth.apiMode()) {
+      this.taskApi.claim(task.workspaceId, task.projectId, task.id, task.version).subscribe({
+        next: () => {
+          this.apiSync.syncProject(task.workspaceId, task.projectId).subscribe();
+          this.showFeedback(`${task.taskKey} üstlenildi ve Devam Ediyor kolonuna taşındı.`, false);
+        },
+        error: (err) => this.showFeedback(err?.message ?? 'Görev üstlenilemedi.', true),
+      });
+      return;
+    }
     const res = this.store.claimTask(task.id, task.version);
     this.showFeedback(
       res.ok ? `${task.taskKey} üstlenildi ve Devam Ediyor kolonuna taşındı.` : (res.error ?? 'Hata'),
@@ -112,6 +126,16 @@ export class DeveloperBoardComponent {
   }
 
   start(task: Task): void {
+    if (this.auth.apiMode()) {
+      this.taskApi.start(task.workspaceId, task.projectId, task.id, task.version).subscribe({
+        next: () => {
+          this.apiSync.syncProject(task.workspaceId, task.projectId).subscribe();
+          this.showFeedback(`${task.taskKey} başlatıldı.`, false);
+        },
+        error: (err) => this.showFeedback(err?.message ?? 'Görev başlatılamadı.', true),
+      });
+      return;
+    }
     const res = this.store.startTask(task.id, task.version);
     this.showFeedback(
       res.ok ? `${task.taskKey} başlatıldı.` : (res.error ?? 'Hata'),

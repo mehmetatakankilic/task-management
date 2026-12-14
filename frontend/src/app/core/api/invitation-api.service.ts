@@ -126,8 +126,11 @@ export class InvitationApiService {
     );
   }
 
-  validateToken(token: string): Observable<{ valid: boolean }> {
-    return this.http.post<{ valid: boolean }>(`${this.base}/invitations/validate`, { token });
+  validateToken(token: string): Observable<{ valid: boolean; email: string | null }> {
+    return this.http.post<{ valid: boolean; email: string | null }>(
+      `${this.base}/invitations/validate`,
+      { token }
+    );
   }
 
   acceptInvitation(token: string): Observable<InvitationAcceptedDto> {

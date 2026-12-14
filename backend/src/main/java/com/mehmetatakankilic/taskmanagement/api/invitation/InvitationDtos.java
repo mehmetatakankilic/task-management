@@ -41,7 +41,7 @@ public final class InvitationDtos {
     ) {
     }
 
-    public record InvitationValidationResponse(boolean valid) {
+    public record InvitationValidationResponse(boolean valid, String email) {
     }
 
     public record InvitationAcceptedResponse(

@@ -45,6 +45,12 @@ export class ForgotPasswordComponent implements OnInit {
   readonly showPassword = signal(false);
   readonly showConfirmPassword = signal(false);
 
+  switchToResetMode(): void {
+    this.doneMessage.set(null);
+    this.errorMessage.set(null);
+    this.isResetMode.set(true);
+  }
+
   readonly requestForm = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
   });

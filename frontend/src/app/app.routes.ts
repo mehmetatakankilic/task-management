@@ -182,6 +182,23 @@ export const routes: Routes = [
     ],
   },
 
+  /* ================= Project Create (must precede :projectId) ================= */
+  {
+    path: 'workspaces/:workspaceId/projects/create',
+    component: WorkspaceLayoutComponent,
+    canActivate: [authGuard, workspaceGuard],
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/projects/project-create/project-create.component').then(
+            (m) => m.ProjectCreateComponent
+          ),
+        data: { title: 'Yeni Proje', subtitle: 'Proje Oluştur' },
+      },
+    ],
+  },
+
   /* ================= Project Scope ================= */
   {
     path: 'workspaces/:workspaceId/projects/:projectId',
@@ -284,14 +301,6 @@ export const routes: Routes = [
             (m) => m.ProjectsListComponent
           ),
         data: { title: 'Projeler', subtitle: 'Workspace Projeleri' },
-      },
-      {
-        path: 'projects/create',
-        loadComponent: () =>
-          import('./features/projects/project-create/project-create.component').then(
-            (m) => m.ProjectCreateComponent
-          ),
-        data: { title: 'Yeni Proje', subtitle: 'Proje Oluştur' },
       },
       {
         path: 'members',

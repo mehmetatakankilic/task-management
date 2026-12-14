@@ -1,7 +1,16 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LucideAngularModule, Mail, Plus, Shield, X } from 'lucide-angular';
-import { ACCOUNT_STATUS_LABELS, AccountStatus, WORKSPACE_ROLE_LABELS, WorkspaceRole } from '../../core/models';
+import { InvitationApiService, WorkspaceApiService } from '../../core/api';
+import {
+  ACCOUNT_STATUS_LABELS,
+  AccountStatus,
+  MembershipStatus,
+  WORKSPACE_ROLE_LABELS,
+  WorkspaceRole,
+} from '../../core/models';
+import { ApiSyncService } from '../../core/services/api-sync.service';
+import { AuthService } from '../../core/services/auth.service';
 import { LayoutService } from '../../core/services/layout.service';
 import { PermissionService } from '../../core/services/permission.service';
 import { WorkspaceStoreService } from '../../core/services/workspace-store.service';
@@ -16,6 +25,10 @@ import { WorkspaceStoreService } from '../../core/services/workspace-store.servi
 export class MembersComponent {
   readonly store = inject(WorkspaceStoreService);
   readonly permissions = inject(PermissionService);
+  private readonly auth = inject(AuthService);
+  private readonly workspaceApi = inject(WorkspaceApiService);
+  private readonly invitationApi = inject(InvitationApiService);
+  private readonly apiSync = inject(ApiSyncService);
   private readonly layout = inject(LayoutService);
   private readonly fb = inject(FormBuilder);
 
@@ -58,7 +71,25 @@ export class MembersComponent {
 
   onRoleChange(userId: string, event: Event): void {
     const nextRole = (event.target as HTMLSelectElement).value as WorkspaceRole;
-    this.store.updateWorkspaceMemberRole(this.store.activeWorkspaceId(), userId, nextRole);
+    const wsId = this.store.activeWorkspaceId();
+
+    if (this.auth.apiMode()) {
+      const wsMember = this.store
+        .workspaceMembers()
+        .find(
+          (m) =>
+            m.workspaceId === wsId &&
+            m.userId === userId &&
+            m.status === MembershipStatus.ACTIVE
+        );
+      if (!wsMember) return;
+      this.workspaceApi.changeMemberRole(wsId, wsMember.id, nextRole).subscribe({
+        next: () => this.apiSync.syncWorkspace(wsId).subscribe(),
+      });
+      return;
+    }
+
+    this.store.updateWorkspaceMemberRole(wsId, userId, nextRole);
   }
 
   closeModal(): void {
@@ -68,8 +99,22 @@ export class MembersComponent {
 
   submit(): void {
     if (this.form.invalid) return;
+    const wsId = this.store.activeWorkspaceId();
+    const { email, role } = this.form.getRawValue();
+
+    if (this.auth.apiMode()) {
+      const inviteRole = role === WorkspaceRole.OWNER ? WorkspaceRole.ADMIN : role;
+      this.invitationApi.inviteToWorkspace(wsId, email.trim(), inviteRole).subscribe({
+        next: () => {
+          this.apiSync.syncWorkspace(wsId).subscribe();
+          this.closeModal();
+        },
+      });
+      return;
+    }
+
     this.store.addWorkspaceMember({
-      workspaceId: this.store.activeWorkspaceId(),
+      workspaceId: wsId,
       ...this.form.getRawValue(),
     });
     this.closeModal();

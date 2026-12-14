@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Copy, LucideAngularModule, MailPlus, RefreshCw, XCircle } from 'lucide-angular';
+import { InvitationApiService } from '../../core/api';
 import {
   DELIVERY_STATUS_LABELS,
   INVITATION_STATUS_LABELS,
@@ -11,6 +12,8 @@ import {
   WORKSPACE_ROLE_LABELS,
   WorkspaceRole,
 } from '../../core/models';
+import { ApiSyncService } from '../../core/services/api-sync.service';
+import { AuthService } from '../../core/services/auth.service';
 import { WorkspaceStoreService } from '../../core/services/workspace-store.service';
 
 @Component({
@@ -22,6 +25,9 @@ import { WorkspaceStoreService } from '../../core/services/workspace-store.servi
 })
 export class InvitationsComponent {
   readonly store = inject(WorkspaceStoreService);
+  private readonly auth = inject(AuthService);
+  private readonly invitationApi = inject(InvitationApiService);
+  private readonly apiSync = inject(ApiSyncService);
   private readonly fb = inject(FormBuilder);
 
   readonly mailIcon = MailPlus;
@@ -42,6 +48,7 @@ export class InvitationsComponent {
   readonly isProjectScope = computed(() => Boolean(this.store.activeProjectId()));
   readonly statusFilter = signal<InvitationStatus | 'ALL'>('ALL');
   readonly notice = signal<string | null>(null);
+  readonly submitting = signal(false);
 
   readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
@@ -59,12 +66,35 @@ export class InvitationsComponent {
   });
 
   sendInvite(): void {
-    if (this.form.invalid) return;
+    if (this.form.invalid || this.submitting()) return;
     const { email, workspaceRole, projectRole } = this.form.getRawValue();
-    const isProj = this.isProjectScope();
+    const wsId = this.store.activeWorkspaceId();
+    const projId = this.store.activeProjectId();
+    const isProj = this.isProjectScope() && Boolean(projId);
+
+    if (this.auth.apiMode()) {
+      this.submitting.set(true);
+      const req$ = isProj
+        ? this.invitationApi.inviteToProject(wsId, projId!, email.trim(), projectRole)
+        : this.invitationApi.inviteToWorkspace(wsId, email.trim(), workspaceRole);
+
+      req$.subscribe({
+        next: () => {
+          this.submitting.set(false);
+          this.form.controls.email.reset('');
+          this.refreshScope(wsId, projId);
+          this.showNotice(
+            'Davet oluşturuldu ve veritabanına kaydedildi. Token değerini backend terminalindeki [DEV-MAIL] satırından kopyalayabilirsiniz.'
+          );
+        },
+        error: () => this.submitting.set(false),
+      });
+      return;
+    }
+
     const res = this.store.issueInvitation({
-      workspaceId: this.store.activeWorkspaceId(),
-      projectId: isProj ? this.store.activeProjectId() : null,
+      workspaceId: wsId,
+      projectId: isProj ? projId : null,
       scope: isProj ? InvitationScope.PROJECT : InvitationScope.WORKSPACE,
       email,
       workspaceRole: isProj ? null : workspaceRole,
@@ -77,11 +107,47 @@ export class InvitationsComponent {
   }
 
   revoke(id: string): void {
+    const wsId = this.store.activeWorkspaceId();
+    const projId = this.store.activeProjectId();
+    const isProj = this.isProjectScope() && Boolean(projId);
+
+    if (this.auth.apiMode()) {
+      const req$ = isProj
+        ? this.invitationApi.revokeProjectInvitation(wsId, projId!, id)
+        : this.invitationApi.revokeWorkspaceInvitation(wsId, id);
+      req$.subscribe({
+        next: () => {
+          this.refreshScope(wsId, projId);
+          this.showNotice('Davet iptal edildi.');
+        },
+      });
+      return;
+    }
+
     this.store.revokeInvitation(id);
     this.showNotice('Davet iptal edildi.');
   }
 
   resend(id: string): void {
+    const wsId = this.store.activeWorkspaceId();
+    const projId = this.store.activeProjectId();
+    const isProj = this.isProjectScope() && Boolean(projId);
+
+    if (this.auth.apiMode()) {
+      const req$ = isProj
+        ? this.invitationApi.resendProjectInvitation(wsId, projId!, id)
+        : this.invitationApi.resendWorkspaceInvitation(wsId, id);
+      req$.subscribe({
+        next: () => {
+          this.refreshScope(wsId, projId);
+          this.showNotice(
+            'Eski davet iptal edildi, yeni davet oluşturuldu. Yeni token backend terminalinde ([DEV-MAIL]) yazdırıldı.'
+          );
+        },
+      });
+      return;
+    }
+
     const next = this.store.resendInvitation(id);
     if (next) {
       this.showNotice(`Eski davet iptal edildi, yeni token oluşturuldu: ${next.token}`);
@@ -98,8 +164,16 @@ export class InvitationsComponent {
     return new Date(iso).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' });
   }
 
+  private refreshScope(wsId: string, projId: string | null): void {
+    if (projId) {
+      this.apiSync.syncProject(wsId, projId).subscribe();
+    } else {
+      this.apiSync.syncWorkspace(wsId).subscribe();
+    }
+  }
+
   private showNotice(msg: string): void {
     this.notice.set(msg);
-    setTimeout(() => this.notice.set(null), 5000);
+    setTimeout(() => this.notice.set(null), 6000);
   }
 }

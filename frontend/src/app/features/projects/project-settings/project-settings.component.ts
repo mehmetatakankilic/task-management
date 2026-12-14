@@ -1,6 +1,9 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { LucideAngularModule, ShieldCheck, Sliders } from 'lucide-angular';
+import { ProjectApiService } from '../../../core/api';
 import { ProjectSettings } from '../../../core/models';
+import { ApiSyncService } from '../../../core/services/api-sync.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { WorkspaceStoreService } from '../../../core/services/workspace-store.service';
 
@@ -9,6 +12,16 @@ interface SettingToggleItem {
   label: string;
   description: string;
 }
+
+const WORKFLOW_KEYS = new Set<keyof ProjectSettings>([
+  'requireBranch',
+  'requireMergeRequest',
+  'reviewRequired',
+  'submissionNotesRequired',
+  'allowDeveloperClaim',
+  'allowDeveloperRelease',
+  'allowDeveloperViewOthers',
+]);
 
 @Component({
   selector: 'app-project-settings',
@@ -20,6 +33,9 @@ interface SettingToggleItem {
 export class ProjectSettingsComponent {
   readonly store = inject(WorkspaceStoreService);
   readonly permissions = inject(PermissionService);
+  private readonly auth = inject(AuthService);
+  private readonly projectApi = inject(ProjectApiService);
+  private readonly apiSync = inject(ApiSyncService);
 
   readonly shieldIcon = ShieldCheck;
   readonly slidersIcon = Sliders;
@@ -57,6 +73,21 @@ export class ProjectSettingsComponent {
     const proj = this.project();
     if (!proj) return;
     const checked = (event.target as HTMLInputElement).checked;
+
+    if (this.auth.apiMode()) {
+      const req$ = WORKFLOW_KEYS.has(key)
+        ? this.projectApi.updateWorkflowSettings(proj.workspaceId, proj.id, { [key]: checked })
+        : this.projectApi.updatePermissionSettings(proj.workspaceId, proj.id, { [key]: checked });
+      req$.subscribe({
+        next: () => {
+          this.apiSync.syncProject(proj.workspaceId, proj.id).subscribe();
+          this.savedNotice.set(true);
+          setTimeout(() => this.savedNotice.set(false), 2000);
+        },
+      });
+      return;
+    }
+
     this.store.updateProjectSettings(proj.id, { [key]: checked });
     this.savedNotice.set(true);
     setTimeout(() => this.savedNotice.set(false), 2000);

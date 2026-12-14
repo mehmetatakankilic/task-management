@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Send,
 } from 'lucide-angular';
+import { ReviewApiService, TaskApiService } from '../../../core/api';
 import {
   ReviewDecision,
   SUBMISSION_STATUS_LABELS,
@@ -23,6 +24,7 @@ import {
   TaskStatus,
   TaskType,
 } from '../../../core/models';
+import { ApiSyncService } from '../../../core/services/api-sync.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { WorkspaceStoreService } from '../../../core/services/workspace-store.service';
@@ -34,10 +36,13 @@ import { WorkspaceStoreService } from '../../../core/services/workspace-store.se
   templateUrl: './task-detail.component.html',
   styleUrl: './task-detail.component.scss',
 })
-export class TaskDetailComponent {
+export class TaskDetailComponent implements OnInit {
   readonly store = inject(WorkspaceStoreService);
   readonly auth = inject(AuthService);
   readonly permissions = inject(PermissionService);
+  private readonly taskApi = inject(TaskApiService);
+  private readonly reviewApi = inject(ReviewApiService);
+  private readonly apiSync = inject(ApiSyncService);
   private readonly route = inject(ActivatedRoute);
   private readonly fb = inject(FormBuilder);
 
@@ -120,9 +125,35 @@ export class TaskDetailComponent {
     feedback: [''],
   });
 
+  ngOnInit(): void {
+    const wsId = this.route.parent?.snapshot.paramMap.get('workspaceId') ?? this.store.activeWorkspaceId();
+    const projId = this.route.parent?.snapshot.paramMap.get('projectId') ?? this.store.activeProjectId();
+    if (this.auth.apiMode() && wsId && projId && this.taskId) {
+      this.apiSync.syncTaskDetail(wsId, projId, this.taskId).subscribe(() => {
+        const t = this.task();
+        if (t) {
+          this.submissionForm.patchValue({
+            sourceBranch: t.sourceBranch ?? '',
+            mergeRequestUrl: t.mergeRequestUrl ?? '',
+          });
+        }
+      });
+    }
+  }
+
   claimTask(): void {
     const t = this.task();
     if (!t) return;
+    if (this.auth.apiMode()) {
+      this.taskApi.claim(t.workspaceId, t.projectId, t.id, t.version).subscribe({
+        next: () => {
+          this.apiSync.syncTaskDetail(t.workspaceId, t.projectId, t.id).subscribe();
+          this.showBanner('Görevi üstlendiniz.', false);
+        },
+        error: (err) => this.showBanner(err?.message ?? 'Görev üstlenilemedi.', true),
+      });
+      return;
+    }
     const res = this.store.claimTask(t.id, t.version);
     this.showBanner(res.ok ? 'Görevi üstlendiniz.' : res.error!, !res.ok);
   }
@@ -130,6 +161,16 @@ export class TaskDetailComponent {
   startTask(): void {
     const t = this.task();
     if (!t) return;
+    if (this.auth.apiMode()) {
+      this.taskApi.start(t.workspaceId, t.projectId, t.id, t.version).subscribe({
+        next: () => {
+          this.apiSync.syncTaskDetail(t.workspaceId, t.projectId, t.id).subscribe();
+          this.showBanner('Görev başlatıldı (Devam Ediyor).', false);
+        },
+        error: (err) => this.showBanner(err?.message ?? 'Görev başlatılamadı.', true),
+      });
+      return;
+    }
     const res = this.store.startTask(t.id, t.version);
     this.showBanner(res.ok ? 'Görev başlatıldı (Devam Ediyor).' : res.error!, !res.ok);
   }
@@ -137,6 +178,16 @@ export class TaskDetailComponent {
   releaseTask(): void {
     const t = this.task();
     if (!t) return;
+    if (this.auth.apiMode()) {
+      this.taskApi.release(t.workspaceId, t.projectId, t.id, t.version).subscribe({
+        next: () => {
+          this.apiSync.syncTaskDetail(t.workspaceId, t.projectId, t.id).subscribe();
+          this.showBanner('Görev bırakıldı (Yapılacak).', false);
+        },
+        error: (err) => this.showBanner(err?.message ?? 'Görev bırakılamadı.', true),
+      });
+      return;
+    }
     const res = this.store.releaseTask(t.id, t.version);
     this.showBanner(res.ok ? 'Görev bırakıldı (Yapılacak).' : res.error!, !res.ok);
   }
@@ -145,6 +196,23 @@ export class TaskDetailComponent {
     const t = this.task();
     if (!t) return;
     const { sourceBranch, mergeRequestUrl } = this.submissionForm.getRawValue();
+    if (this.auth.apiMode()) {
+      this.taskApi
+        .updateTechnicalInfo(t.workspaceId, t.projectId, t.id, {
+          expectedVersion: t.version,
+          sourceBranch: sourceBranch.trim() || null,
+          targetBranch: t.targetBranch,
+          mergeRequestUrl: mergeRequestUrl.trim() || null,
+        })
+        .subscribe({
+          next: () => {
+            this.apiSync.syncTaskDetail(t.workspaceId, t.projectId, t.id).subscribe();
+            this.showBanner('Teknik bilgiler kaydedildi.', false);
+          },
+          error: (err) => this.showBanner(err?.message ?? 'Teknik bilgiler kaydedilemedi.', true),
+        });
+      return;
+    }
     const res = this.store.updateTechnicalInfo(t.id, sourceBranch, t.targetBranch, mergeRequestUrl);
     this.showBanner(res.ok ? 'Teknik bilgiler kaydedildi.' : res.error!, !res.ok);
   }
@@ -153,6 +221,19 @@ export class TaskDetailComponent {
     const t = this.task();
     if (!t) return;
     const { sourceBranch, mergeRequestUrl, submissionNote } = this.submissionForm.getRawValue();
+    if (this.auth.apiMode()) {
+      this.reviewApi
+        .submitTask(t.workspaceId, t.projectId, t.id, t.version, submissionNote.trim() || null)
+        .subscribe({
+          next: () => {
+            this.submissionForm.controls.submissionNote.reset('');
+            this.apiSync.syncTaskDetail(t.workspaceId, t.projectId, t.id).subscribe();
+            this.showBanner('Teslim kaydedildi.', false);
+          },
+          error: (err) => this.showBanner(err?.message ?? 'Teslim başarısız.', true),
+        });
+      return;
+    }
     const res = this.store.submitTaskForReview({
       taskId: t.id,
       expectedVersion: t.version,
@@ -170,17 +251,64 @@ export class TaskDetailComponent {
 
   addNote(): void {
     if (this.noteForm.invalid) return;
-    this.store.addProgressNote(this.taskId, this.noteForm.controls.body.value);
+    const t = this.task();
+    const body = this.noteForm.controls.body.value.trim();
+    if (this.auth.apiMode() && t) {
+      this.taskApi.addProgressNote(t.workspaceId, t.projectId, t.id, t.version, body).subscribe({
+        next: () => {
+          this.noteForm.reset({ body: '' });
+          this.apiSync.syncTaskDetail(t.workspaceId, t.projectId, t.id).subscribe();
+        },
+        error: (err) => this.showBanner(err?.message ?? 'Not eklenemedi.', true),
+      });
+      return;
+    }
+    this.store.addProgressNote(this.taskId, body);
     this.noteForm.reset({ body: '' });
   }
 
   approveTask(): void {
-    const res = this.store.approveTask(this.taskId, this.reviewForm.controls.feedback.value);
+    const t = this.task();
+    const pendingSub = this.submissions().find((s) => s.status === SubmissionStatus.PENDING_REVIEW);
+    const feedback = this.reviewForm.controls.feedback.value.trim();
+    if (this.auth.apiMode() && t && pendingSub) {
+      this.reviewApi
+        .approve(t.workspaceId, t.projectId, t.id, pendingSub.id, t.version, feedback || null)
+        .subscribe({
+          next: () => {
+            this.apiSync.syncTaskDetail(t.workspaceId, t.projectId, t.id).subscribe();
+            this.showBanner('Görev onaylandı ve tamamlandı.', false);
+          },
+          error: (err) => this.showBanner(err?.message ?? 'Onaylanamadı.', true),
+        });
+      return;
+    }
+    const res = this.store.approveTask(this.taskId, feedback);
     this.showBanner(res.ok ? 'Görev onaylandı ve tamamlandı.' : res.error!, !res.ok);
   }
 
   requestRevision(): void {
-    const res = this.store.requestRevision(this.taskId, this.reviewForm.controls.feedback.value);
+    const t = this.task();
+    const pendingSub = this.submissions().find((s) => s.status === SubmissionStatus.PENDING_REVIEW);
+    const feedback = this.reviewForm.controls.feedback.value.trim();
+    if (this.auth.apiMode() && t && pendingSub) {
+      if (!feedback) {
+        this.showBanner('Revizyon açıklaması zorunludur.', true);
+        return;
+      }
+      this.reviewApi
+        .requestRevision(t.workspaceId, t.projectId, t.id, pendingSub.id, t.version, feedback)
+        .subscribe({
+          next: () => {
+            this.reviewForm.reset({ feedback: '' });
+            this.apiSync.syncTaskDetail(t.workspaceId, t.projectId, t.id).subscribe();
+            this.showBanner('Revizyon talebi gönderildi.', false);
+          },
+          error: (err) => this.showBanner(err?.message ?? 'Revizyon gönderilemedi.', true),
+        });
+      return;
+    }
+    const res = this.store.requestRevision(this.taskId, feedback);
     if (res.ok) {
       this.reviewForm.reset({ feedback: '' });
       this.showBanner('Revizyon talebi gönderildi.', false);

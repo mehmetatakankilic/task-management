@@ -40,7 +40,19 @@
 
       <div class="form-field">
         <label for="email">E-posta *</label>
-        <input id="email" type="email" formControlName="email" placeholder="ad.soyad@ornek.com" />
+        <input
+          id="email"
+          type="email"
+          formControlName="email"
+          [readonly]="emailLocked()"
+          [style.opacity]="emailLocked() ? '0.75' : '1'"
+          placeholder="ad.soyad@ornek.com"
+        />
+        @if (emailLocked()) {
+          <span style="font-size:11.5px;color:var(--text-muted);">
+            Davet e-postası kilitlidir; yalnızca bu adresle kayıt olabilirsiniz.
+          </span>
+        }
         @if (form.controls.email.touched && form.controls.email.invalid) {
           <span class="error">Geçerli bir e-posta adresi girin.</span>
         }

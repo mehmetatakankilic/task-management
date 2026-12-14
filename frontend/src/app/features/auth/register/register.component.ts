@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -7,7 +7,7 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   ArrowRight,
   Check,
@@ -33,8 +33,9 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
   templateUrl: './register.component.html',
   styleUrl: './register.component.scss',
 })
-export class RegisterComponent {
+export class RegisterComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
 
   readonly brandIcon = Layers;
@@ -49,6 +50,7 @@ export class RegisterComponent {
   readonly errorMessage = signal<string | null>(null);
   readonly showPassword = signal(false);
   readonly showConfirmPassword = signal(false);
+  readonly emailLocked = signal(false);
 
   readonly form = this.fb.nonNullable.group(
     {
@@ -59,6 +61,17 @@ export class RegisterComponent {
     },
     { validators: passwordMatchValidator }
   );
+
+  ngOnInit(): void {
+    const email = this.route.snapshot.queryParamMap.get('email');
+    const locked = this.route.snapshot.queryParamMap.get('locked') === '1';
+    if (email) {
+      this.form.controls.email.setValue(email.trim());
+      if (locked) {
+        this.emailLocked.set(true);
+      }
+    }
+  }
 
   get passwordValue(): string {
     return this.form.controls.password.value;

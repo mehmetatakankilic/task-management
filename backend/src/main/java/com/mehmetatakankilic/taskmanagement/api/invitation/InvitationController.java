@@ -151,7 +151,8 @@ public class InvitationController {
 
     @PostMapping("/invitations/validate")
     public InvitationValidationResponse validateInvitation(@Valid @RequestBody TokenRequest request) {
-        return new InvitationValidationResponse(invitationService.validateToken(request.token()));
+        var result = invitationService.validateToken(request.token());
+        return new InvitationValidationResponse(result.valid(), result.email());
     }
 
     @PostMapping("/invitations/accept")

@@ -11,6 +11,9 @@ import {
   TaskStatus,
   TaskType,
 } from '../../../core/models';
+import { TaskApiService } from '../../../core/api';
+import { ApiSyncService } from '../../../core/services/api-sync.service';
+import { AuthService } from '../../../core/services/auth.service';
 import { LayoutService } from '../../../core/services/layout.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { WorkspaceStoreService } from '../../../core/services/workspace-store.service';
@@ -25,6 +28,9 @@ import { WorkspaceStoreService } from '../../../core/services/workspace-store.se
 export class AdminTasksComponent {
   readonly store = inject(WorkspaceStoreService);
   readonly permissions = inject(PermissionService);
+  private readonly auth = inject(AuthService);
+  private readonly taskApi = inject(TaskApiService);
+  private readonly apiSync = inject(ApiSyncService);
   private readonly layout = inject(LayoutService);
   private readonly fb = inject(FormBuilder);
 
@@ -116,13 +122,25 @@ export class AdminTasksComponent {
   }
 
   onAssignChange(taskId: string, event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    this.store.assignTask(taskId, value || null);
+    const value = (event.target as HTMLSelectElement).value || null;
+    const task = this.store.getTaskById(taskId);
+    if (this.auth.apiMode() && task) {
+      const pm = value
+        ? this.store.getProjectMembers(task.projectId).find((m) => m.userId === value || m.id === value)
+        : null;
+      this.taskApi
+        .assign(task.workspaceId, task.projectId, task.id, task.version, pm?.id ?? null)
+        .subscribe({
+          next: () => this.apiSync.syncProject(task.workspaceId, task.projectId).subscribe(),
+        });
+      return;
+    }
+    this.store.assignTask(taskId, value);
   }
 
   openModal(): void {
     this.form.controls.projectId.setValue(
-      this.store.activeProjectId() ?? this.store.visibleProjects()[0]?.id ?? 'proj-1'
+      this.store.activeProjectId() ?? this.store.visibleProjects()[0]?.id ?? ''
     );
     this.showModal.set(true);
   }
@@ -130,7 +148,7 @@ export class AdminTasksComponent {
   closeModal(): void {
     this.showModal.set(false);
     this.form.reset({
-      projectId: this.store.activeProjectId() ?? this.store.contentAccessibleProjects()[0]?.id ?? 'proj-1',
+      projectId: this.store.activeProjectId() ?? this.store.contentAccessibleProjects()[0]?.id ?? '',
       title: '',
       description: '',
       taskType: TaskType.SOFTWARE,
@@ -146,7 +164,28 @@ export class AdminTasksComponent {
       this.form.markAllAsTouched();
       return;
     }
-    this.store.addTask(this.form.getRawValue());
+    const raw = this.form.getRawValue();
+    if (this.auth.apiMode()) {
+      const wsId = this.store.activeWorkspaceId();
+      const projId = raw.projectId || this.store.activeProjectId() || '';
+      if (!wsId || !projId) return;
+      this.taskApi
+        .create(wsId, projId, {
+          title: raw.title.trim(),
+          description: raw.description.trim(),
+          taskType: raw.taskType,
+          priority: raw.priority,
+          dueDate: raw.dueDate || null,
+        })
+        .subscribe({
+          next: () => {
+            this.apiSync.syncProject(wsId, projId).subscribe();
+            this.closeModal();
+          },
+        });
+      return;
+    }
+    this.store.addTask(raw);
     this.closeModal();
   }
 

@@ -1,7 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ArrowRightLeft, LogOut, LucideAngularModule, Save, Settings } from 'lucide-angular';
+import { WorkspaceApiService } from '../../../core/api';
+import { MembershipStatus } from '../../../core/models';
+import { ApiSyncService } from '../../../core/services/api-sync.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { PermissionService } from '../../../core/services/permission.service';
 import { WorkspaceStoreService } from '../../../core/services/workspace-store.service';
@@ -14,10 +17,12 @@ import { ConfirmDialogService } from '../../../shared/components/confirm-dialog/
   templateUrl: './workspace-settings.component.html',
   styleUrl: './workspace-settings.component.scss',
 })
-export class WorkspaceSettingsComponent {
+export class WorkspaceSettingsComponent implements OnInit {
   readonly store = inject(WorkspaceStoreService);
   readonly permissions = inject(PermissionService);
   private readonly auth = inject(AuthService);
+  private readonly workspaceApi = inject(WorkspaceApiService);
+  private readonly apiSync = inject(ApiSyncService);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly confirmDialog = inject(ConfirmDialogService);
@@ -37,13 +42,41 @@ export class WorkspaceSettingsComponent {
   readonly noticeError = signal(false);
 
   readonly settingsForm = this.fb.nonNullable.group({
-    name: [this.workspace().name, [Validators.required, Validators.minLength(3)]],
+    name: [this.workspace().name, [Validators.required, Validators.minLength(2)]],
     allowExternalProjectInvitations: [this.workspace().settings.allowExternalProjectInvitations],
   });
 
+  ngOnInit(): void {
+    const wsId = this.workspace().id;
+    if (this.auth.apiMode() && wsId) {
+      this.workspaceApi.getSettings(wsId).subscribe({
+        next: (s) => {
+          this.settingsForm.patchValue({
+            name: this.workspace().name,
+            allowExternalProjectInvitations: s.allowExternalProjectInvitations,
+          });
+        },
+      });
+    }
+  }
+
   saveSettings(): void {
     if (this.settingsForm.invalid) return;
-    this.store.updateWorkspaceSettings(this.workspace().id, this.settingsForm.getRawValue());
+    const wsId = this.workspace().id;
+    const { allowExternalProjectInvitations } = this.settingsForm.getRawValue();
+
+    if (this.auth.apiMode() && wsId) {
+      this.workspaceApi.updateSettings(wsId, allowExternalProjectInvitations).subscribe({
+        next: () => {
+          this.apiSync.syncWorkspace(wsId).subscribe();
+          this.showNotice('Workspace ayarları güncellendi.', false);
+        },
+        error: (err) => this.showNotice(err?.message ?? 'Ayarlar güncellenemedi.', true),
+      });
+      return;
+    }
+
+    this.store.updateWorkspaceSettings(wsId, this.settingsForm.getRawValue());
     this.showNotice('Workspace ayarları güncellendi.', false);
   }
 
@@ -52,8 +85,9 @@ export class WorkspaceSettingsComponent {
   }
 
   async transferOwnership(): Promise<void> {
-    const target = this.transferTargetId();
-    if (!target) return;
+    const targetUserId = this.transferTargetId();
+    const wsId = this.workspace().id;
+    if (!targetUserId || !wsId) return;
     const ok = await this.confirmDialog.confirm({
       title: 'Workspace Sahipliğini Devret',
       message:
@@ -62,12 +96,37 @@ export class WorkspaceSettingsComponent {
       danger: true,
     });
     if (!ok) return;
-    const res = this.store.transferWorkspaceOwnership(this.workspace().id, target);
+
+    if (this.auth.apiMode()) {
+      const wsMember = this.store
+        .workspaceMembers()
+        .find(
+          (m) =>
+            m.workspaceId === wsId &&
+            m.userId === targetUserId &&
+            m.status === MembershipStatus.ACTIVE
+        );
+      if (!wsMember) return;
+      this.workspaceApi.transferOwnership(wsId, wsMember.id).subscribe({
+        next: () => {
+          this.transferTargetId.set('');
+          this.apiSync.syncWorkspaces().subscribe();
+          this.apiSync.syncWorkspace(wsId).subscribe();
+          this.showNotice('Workspace sahipliği devredildi.', false);
+        },
+        error: (err) => this.showNotice(err?.message ?? 'Sahiplik devredilemedi.', true),
+      });
+      return;
+    }
+
+    const res = this.store.transferWorkspaceOwnership(wsId, targetUserId);
     this.showNotice(res.ok ? 'Workspace sahipliği devredildi.' : res.error!, !res.ok);
     if (res.ok) this.transferTargetId.set('');
   }
 
   async leave(): Promise<void> {
+    const wsId = this.workspace().id;
+    if (!wsId) return;
     const ok = await this.confirmDialog.confirm({
       title: 'Workspace’ten Ayrıl',
       message:
@@ -76,7 +135,25 @@ export class WorkspaceSettingsComponent {
       danger: true,
     });
     if (!ok) return;
-    const res = this.store.leaveWorkspace(this.workspace().id);
+
+    if (this.auth.apiMode()) {
+      this.workspaceApi.leave(wsId).subscribe({
+        next: () => {
+          this.apiSync.syncWorkspaces().subscribe((workspaces) => {
+            const nextWs = workspaces[0];
+            if (nextWs) {
+              this.router.navigate(['/workspaces', nextWs.id, 'dashboard']);
+            } else {
+              this.router.navigate(['/profile']);
+            }
+          });
+        },
+        error: (err) => this.showNotice(err?.message ?? 'Ayrılamadınız.', true),
+      });
+      return;
+    }
+
+    const res = this.store.leaveWorkspace(wsId);
     if (!res.ok) {
       this.showNotice(res.error!, true);
       return;

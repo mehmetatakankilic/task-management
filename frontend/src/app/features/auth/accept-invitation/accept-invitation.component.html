@@ -17,21 +17,37 @@
   @if (tokenValid() === true) {
     <div class="alert success">
       <lucide-icon [img]="checkIcon" [size]="16"></lucide-icon>
-      <span>Davet token’ı geçerli. Özel içerik yalnızca kabul edildikten sonra açılır.</span>
+      <span>
+        Davet token’ı geçerli.
+        @if (invitedEmail()) {
+          Davet edilen e-posta: <strong>{{ invitedEmail() }}</strong>
+        }
+      </span>
     </div>
 
     @if (auth.isAuthenticated()) {
       <p class="signed-in-note">
         Aktif hesap: <strong>{{ auth.currentUser().fullName }}</strong> ({{ auth.currentUser().email }})
       </p>
-      <button type="button" class="btn btn-primary full" (click)="accept()">
-        Daveti Kabul Et ve Katıl
-      </button>
+      @if (invitedEmail() && auth.currentUser().email.toLowerCase() !== invitedEmail()!.toLowerCase()) {
+        <div class="alert error">
+          <lucide-icon [img]="alertIcon" [size]="16"></lucide-icon>
+          <span>
+            Bu davet <strong>{{ invitedEmail() }}</strong> adresine tanımlı. Lütfen o hesapla giriş yapın.
+          </span>
+        </div>
+      } @else {
+        <button type="button" class="btn btn-primary full" (click)="accept()">
+          Daveti Kabul Et ve Katıl
+        </button>
+      }
     } @else {
-      <p class="signed-in-note">Devam etmek için giriş yapın veya hesap oluşturun.</p>
+      <p class="signed-in-note">
+        Devam etmek için <strong>{{ invitedEmail() }}</strong> adresiyle giriş yapın veya hesap oluşturun.
+      </p>
       <div class="auth-actions">
-        <a class="btn btn-primary" routerLink="/login">Giriş Yap</a>
-        <a class="btn btn-secondary" routerLink="/register">Kayıt Ol</a>
+        <button type="button" class="btn btn-primary" (click)="goToAuth('/login')">Giriş Yap</button>
+        <button type="button" class="btn btn-secondary" (click)="goToAuth('/register')">Kayıt Ol</button>
       </div>
     }
   } @else {
@@ -42,7 +58,7 @@
           id="inv-token"
           type="text"
           formControlName="token"
-          placeholder="Ör: inv-token-001"
+          placeholder="Backend konsolundaki davet token'ını yapıştırın"
         />
       </div>
       <button type="submit" class="btn btn-primary full">Daveti Doğrula</button>

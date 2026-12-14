@@ -11,21 +11,31 @@ import {
   ProjectSettingsDto,
   ProjectSummaryDto,
   ReviewApiService,
+  ReviewQueueItemDto,
+  SubmissionDto,
   TaskApiService,
+  TaskDetailDto,
   TaskSummaryDto,
   WorkspaceApiService,
   WorkspaceMemberDto,
   WorkspaceViewDto,
 } from '../api';
 import {
+  AccountStatus,
   Activity,
   DEFAULT_PROJECT_SETTINGS,
   Invitation,
   MembershipStatus,
+  PlatformRole,
+  ProgressNote,
   Project,
   ProjectMember,
   ProjectSettings,
+  SubmissionStatus,
   Task,
+  TaskReview,
+  TaskSubmission,
+  User,
   Workspace,
   WorkspaceMember,
 } from '../models';
@@ -69,6 +79,7 @@ export class ApiSyncService {
         }));
         this.store.workspaces.set(mappedWorkspaces);
         this.store.workspaceMembers.set(mappedMembers);
+        this.upsertCurrentUser();
         if (mappedWorkspaces.length > 0) {
           this.store.setActiveWorkspace(mappedWorkspaces[0].id);
         }
@@ -129,6 +140,7 @@ export class ApiSyncService {
             ...prev.filter((m) => m.workspaceId !== workspaceId),
             ...mappedMembers,
           ]);
+          this.upsertUsersFromWorkspaceMembers(members.items);
         }
         if (invitations) {
           const mappedInvites = invitations.items.map((i) => this.mapInvitation(i));
@@ -170,11 +182,14 @@ export class ApiSyncService {
       reviews: this.reviewApi
         .listReviewQueue(workspaceId, projectId, 0, 100)
         .pipe(catchError(() => of(null))),
+      invitations: this.invitationApi
+        .listProjectInvitations(workspaceId, projectId, 0, 100)
+        .pipe(catchError(() => of(null))),
       audit: this.auditApi
         .listProjectAudit(workspaceId, projectId, 0, 50)
         .pipe(catchError(() => of(null))),
     }).pipe(
-      tap(({ tasks, settings, members, audit }) => {
+      tap(({ tasks, settings, members, reviews, invitations, audit }) => {
         if (settings) {
           const mappedSettings = this.mapProjectSettings(settings);
           this.store.projects.update((prev) =>
@@ -197,6 +212,21 @@ export class ApiSyncService {
             ...mappedTasks,
           ]);
         }
+        if (reviews) {
+          const mappedSubs = reviews.items.map((r) => this.mapQueueItemToSubmission(r));
+          const taskIdsInQueue = new Set(mappedSubs.map((s) => s.taskId));
+          this.store.submissions.update((prev) => [
+            ...prev.filter((s) => !taskIdsInQueue.has(s.taskId)),
+            ...mappedSubs,
+          ]);
+        }
+        if (invitations) {
+          const mappedInvites = invitations.items.map((i) => this.mapInvitation(i));
+          this.store.invitations.update((prev) => [
+            ...prev.filter((i) => i.projectId !== projectId),
+            ...mappedInvites,
+          ]);
+        }
         if (audit) {
           const mappedAudit = audit.items.map((a) => this.mapAudit(a));
           this.store.activities.update((prev) => [
@@ -211,6 +241,55 @@ export class ApiSyncService {
         this.syncing.set(false);
         return of(undefined);
       })
+    );
+  }
+
+  /** Syncs a single task's full detail, progress notes, and submission/review history. */
+  syncTaskDetail(workspaceId: string, projectId: string, taskId: string): Observable<void> {
+    if (!this.auth.apiMode()) return of(undefined);
+
+    return forkJoin({
+      detail: this.taskApi.getById(workspaceId, projectId, taskId).pipe(catchError(() => of(null))),
+      notes: this.taskApi
+        .listProgressNotes(workspaceId, projectId, taskId, 0, 100)
+        .pipe(catchError(() => of(null))),
+      submissions: this.reviewApi
+        .listSubmissions(workspaceId, projectId, taskId, 0, 50)
+        .pipe(catchError(() => of(null))),
+    }).pipe(
+      tap(({ detail, notes, submissions }) => {
+        const mappedNotes: ProgressNote[] = (notes?.items ?? []).map((n) => ({
+          id: n.id,
+          taskId: n.taskId,
+          authorId: n.author?.id ?? '',
+          body: n.body,
+          createdAt: n.createdAt,
+        }));
+        if (detail) {
+          const mapped = this.mapTaskDetail(detail, mappedNotes);
+          this.store.tasks.update((prev) => {
+            const exists = prev.some((t) => t.id === mapped.id);
+            return exists ? prev.map((t) => (t.id === mapped.id ? mapped : t)) : [...prev, mapped];
+          });
+        }
+        if (submissions) {
+          const mappedSubs = submissions.items.map((s) => this.mapSubmission(s));
+          this.store.submissions.update((prev) => [
+            ...prev.filter((s) => s.taskId !== taskId),
+            ...mappedSubs,
+          ]);
+          const mappedReviews: TaskReview[] = mappedSubs
+            .map((s) => s.review)
+            .filter((r): r is TaskReview => r !== null);
+          if (mappedReviews.length > 0) {
+            this.store.reviews.update((prev) => [
+              ...prev.filter((r) => r.taskId !== taskId),
+              ...mappedReviews,
+            ]);
+          }
+        }
+      }),
+      map(() => undefined)
     );
   }
 
@@ -253,6 +332,48 @@ export class ApiSyncService {
       }),
       map(() => undefined)
     );
+  }
+
+  private upsertCurrentUser(): void {
+    const me = this.auth.currentUser();
+    if (!me.id) return;
+    this.store.users.update((prev) => {
+      const exists = prev.some((u) => u.id === me.id);
+      return exists ? prev.map((u) => (u.id === me.id ? me : u)) : [...prev, me];
+    });
+  }
+
+  private upsertUsersFromWorkspaceMembers(members: WorkspaceMemberDto[]): void {
+    const now = new Date().toISOString();
+    this.store.users.update((prev) => {
+      const byId = new Map<string, User>(prev.map((u) => [u.id, u]));
+      for (const m of members) {
+        if (!m.userId) continue;
+        const name = m.fullName ?? m.email ?? 'Kullanıcı';
+        const initials =
+          name
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((p) => p[0]?.toUpperCase() ?? '')
+            .join('') || 'TF';
+        const existing = byId.get(m.userId);
+        byId.set(m.userId, {
+          id: m.userId,
+          fullName: name,
+          email: m.email ?? existing?.email ?? '',
+          avatarInitials: initials,
+          avatarColor: existing?.avatarColor ?? '#4f46e5',
+          title: existing?.title ?? '',
+          status: existing?.status ?? AccountStatus.ACTIVE,
+          platformRole: existing?.platformRole ?? PlatformRole.USER,
+          emailVerifiedAt: existing?.emailVerifiedAt ?? now,
+          createdAt: existing?.createdAt ?? m.joinedAt,
+          updatedAt: now,
+        });
+      }
+      return Array.from(byId.values());
+    });
   }
 
   private mapWorkspace(w: WorkspaceViewDto, uid: string): Workspace {
@@ -367,6 +488,80 @@ export class ApiSyncService {
       progressNotes: [],
       createdAt: now,
       updatedAt: now,
+    };
+  }
+
+  private mapTaskDetail(t: TaskDetailDto, notes: ProgressNote[]): Task {
+    const num = Number(t.taskKey.split('-')[1] ?? 1);
+    return {
+      id: t.id,
+      taskNumber: Number.isNaN(num) ? 1 : num,
+      taskKey: t.taskKey,
+      workspaceId: t.workspaceId,
+      projectId: t.projectId,
+      title: t.title,
+      description: t.description,
+      taskType: t.taskType,
+      status: t.status,
+      priority: t.priority,
+      assigneeId: t.assignee?.id ?? null,
+      reviewerId: null,
+      reporterId: t.createdBy?.id ?? '',
+      sourceBranch: t.sourceBranch,
+      targetBranch: t.targetBranch,
+      mergeRequestUrl: t.mergeRequestUrl,
+      dueDate: t.dueDate,
+      startedAt: t.startedAt,
+      completedAt: t.completedAt,
+      version: t.version,
+      progressNotes: notes,
+      createdAt: t.createdAt,
+      updatedAt: t.updatedAt,
+    };
+  }
+
+  private mapSubmission(s: SubmissionDto): TaskSubmission {
+    const review: TaskReview | null = s.review
+      ? {
+          id: s.review.id,
+          submissionId: s.review.submissionId,
+          taskId: s.taskId,
+          reviewerId: s.review.reviewer?.id ?? '',
+          decision: s.review.decision,
+          feedback: s.review.feedback,
+          reviewedAt: s.review.reviewedAt,
+        }
+      : null;
+    return {
+      id: s.id,
+      taskId: s.taskId,
+      attemptNumber: s.attemptNumber,
+      submittedById: s.submittedBy?.id ?? '',
+      submissionNote: s.submissionNote,
+      sourceBranch: s.sourceBranch,
+      targetBranch: s.targetBranch,
+      mergeRequestUrl: s.mergeRequestUrl,
+      reviewRequired: s.reviewRequired,
+      status: s.status,
+      submittedAt: s.submittedAt,
+      review,
+    };
+  }
+
+  private mapQueueItemToSubmission(r: ReviewQueueItemDto): TaskSubmission {
+    return {
+      id: r.submissionId,
+      taskId: r.taskId,
+      attemptNumber: r.attemptNumber,
+      submittedById: r.submittedBy?.id ?? '',
+      submissionNote: r.submissionNote,
+      sourceBranch: null,
+      targetBranch: null,
+      mergeRequestUrl: null,
+      reviewRequired: true,
+      status: SubmissionStatus.PENDING_REVIEW,
+      submittedAt: r.submittedAt,
+      review: null,
     };
   }
 

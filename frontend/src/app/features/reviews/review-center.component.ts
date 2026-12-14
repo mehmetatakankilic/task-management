@@ -9,7 +9,10 @@ import {
   LucideAngularModule,
   RotateCcw,
 } from 'lucide-angular';
+import { ReviewApiService } from '../../core/api';
 import { ReviewDecision, SubmissionStatus } from '../../core/models';
+import { ApiSyncService } from '../../core/services/api-sync.service';
+import { AuthService } from '../../core/services/auth.service';
 import { PermissionService } from '../../core/services/permission.service';
 import { WorkspaceStoreService } from '../../core/services/workspace-store.service';
 
@@ -23,6 +26,9 @@ import { WorkspaceStoreService } from '../../core/services/workspace-store.servi
 export class ReviewCenterComponent {
   readonly store = inject(WorkspaceStoreService);
   readonly permissions = inject(PermissionService);
+  private readonly auth = inject(AuthService);
+  private readonly reviewApi = inject(ReviewApiService);
+  private readonly apiSync = inject(ApiSyncService);
 
   readonly backIcon = ArrowLeft;
   readonly checkIcon = CheckCircle2;
@@ -73,12 +79,49 @@ export class ReviewCenterComponent {
   }
 
   approve(taskId: string): void {
+    const task = this.store.getTaskById(taskId);
+    const sub = this.store
+      .getTaskSubmissions(taskId)
+      .find((s) => s.status === SubmissionStatus.PENDING_REVIEW);
+    if (this.auth.apiMode() && task && sub) {
+      this.reviewApi
+        .approve(task.workspaceId, task.projectId, task.id, sub.id, task.version, this.getFeedback(taskId) || null)
+        .subscribe({
+          next: () => {
+            this.apiSync.syncProject(task.workspaceId, task.projectId).subscribe();
+            this.showNotice('Görev onaylandı ve Tamamlandı durumuna alındı.', false);
+          },
+          error: (err) => this.showNotice(err?.message ?? 'Onaylanamadı.', true),
+        });
+      return;
+    }
     const res = this.store.approveTask(taskId, this.getFeedback(taskId));
     this.showNotice(res.ok ? 'Görev onaylandı ve Tamamlandı durumuna alındı.' : res.error!, !res.ok);
   }
 
   requestRevision(taskId: string): void {
-    const res = this.store.requestRevision(taskId, this.getFeedback(taskId));
+    const task = this.store.getTaskById(taskId);
+    const sub = this.store
+      .getTaskSubmissions(taskId)
+      .find((s) => s.status === SubmissionStatus.PENDING_REVIEW);
+    const feedback = this.getFeedback(taskId).trim();
+    if (this.auth.apiMode() && task && sub) {
+      if (!feedback) {
+        this.showNotice('Revizyon açıklaması zorunludur.', true);
+        return;
+      }
+      this.reviewApi
+        .requestRevision(task.workspaceId, task.projectId, task.id, sub.id, task.version, feedback)
+        .subscribe({
+          next: () => {
+            this.apiSync.syncProject(task.workspaceId, task.projectId).subscribe();
+            this.showNotice('Revizyon talebi geliştiriciye iletildi.', false);
+          },
+          error: (err) => this.showNotice(err?.message ?? 'Revizyon gönderilemedi.', true),
+        });
+      return;
+    }
+    const res = this.store.requestRevision(taskId, feedback);
     this.showNotice(res.ok ? 'Revizyon talebi geliştiriciye iletildi.' : res.error!, !res.ok);
   }
 
