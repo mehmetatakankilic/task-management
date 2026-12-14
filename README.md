@@ -1,16 +1,18 @@
 # TaskFlow — Multi-Tenant Proje ve Görev Yönetim Platformu
 
-**Platform → Workspace → Project → Task** hiyerarşisine sahip, kapsam bazlı yetkilendirme (**Scoped RBAC**) ve projeye özel 17 yapılandırılabilir iş akışı/izin kuralı sunan tam yığın (Full-Stack) proje ve görev yönetim platformu.
+**Platform → Workspace → Project → Task** hiyerarşisine sahip, kapsam bazlı yetkilendirme (**Scoped RBAC**) ve projeye özel 17 yapılandırılabilir iş akışı/izin kuralı sunan full-stack proje ve görev yönetim platformu.
 
 ---
 
-## Proje Durumu (Güncel Özet)
+## Proje Durumu
 
 | Katman | Durum | Özet |
 |---|---|---|
-| **Frontend (`frontend/`)** | Tamamlandı *(Mock + API Hazır)* | Angular 20.3 SPA; tüm Platform/Workspace/Project/Task/Review/Audit ekranları, Scoped RBAC guard'ları, Light/Dark tema, `/api` dev proxy, CSRF ve RFC 9457 hata interceptor'ları hazır (`npm run build` hatasız). |
-| **Backend (`backend/`)** | İş Mantığı & API Kodlandı | Java 21 + Spring Boot 4.2.0 Clean Architecture; **16 domain enum**, **15 `@Entity`**, **15 `JpaRepository`**, RFC 9457 `shared/` altyapısı, opaque cookie session + CSRF güvenliği ve OpenAPI'deki **69 REST ucunun tamamı** yazıldı (`98` kaynak dosya, `mvnw clean test-compile` hatasız). |
-| **Altyapı & Veritabanı (`infra/`, Flyway)** | Sıradaki Adım | `infra/compose.yml` (`postgres:17-alpine`), Flyway `V1__initial_schema.sql`, Testcontainers entegrasyon testleri ve Angular servislerinin mock'tan canlı `/api/v1` uçlarına bağlanması. |
+| **Frontend (`frontend/`)** | Canlı API'ye bağlı | Angular 20.3 SPA. Mock veri yok; tüm ekranlar `core/api/` servisleri üzerinden gerçek `/api/v1` uçlarını kullanır. |
+| **Backend (`backend/`)** | Çalışıyor | Java 21 + Spring Boot 4.2.0, Clean Architecture. OpenAPI'deki 69 REST ucunun tamamı yazıldı. |
+| **Veritabanı** | Çalışıyor | Yerel PostgreSQL + Flyway `V1__initial_schema.sql` (15 tablo). Hibernate `ddl-auto: validate` ile şema doğrulanır. |
+| **Test Verisi** | Hazır | `dev` profilinde `DevDataSeeder` 9 test hesabı, 2 workspace, 4 proje ve 14 görev oluşturur. |
+| **Sıradaki** | Planlandı | Rol bazlı manuel QA, Testcontainers entegrasyon testleri, VPS üzerinde Docker + Caddy/Nginx ile yayına alma. |
 
 ---
 
@@ -19,17 +21,15 @@
 ```text
 task-management/
 ├── frontend/               # Angular 20.3 SPA (Signals, Standalone, SCSS, CDK, Lucide)
-│   └── README.md           # Frontend kurulum, klasör yapısı ve geliştirme rehberi
 ├── backend/                # Java 21 + Spring Boot 4.2.0 (Clean Architecture, JPA, Security, Flyway)
-│   ├── README.md           # Backend hızlı başlangıç ve katman rehberi
-│   └── docs/README.md      # Backend detaylı ilerleme durumu ve API özeti
-├── docs/                   # Ortak mimari ve ürün dokümantasyonu
-│   ├── README.md           # Tüm dokümanların indeksi ve okuma sırası
-│   ├── architecture/       # OpenAPI 3.1, ER diyagramı & SQL, RBAC matrisi, State Machine, Sequence, ADR
-│   ├── analysis/           # Proje özeti, aktörler, FR/NFR ve Use Case spesifikasyonları
+│   └── docs/               # Backend ilerleme durumu ve dev test hesapları
+├── docs/                   # Ortak ürün ve mimari dokümantasyonu
+│   ├── analysis/           # Proje özeti, aktörler, FR/NFR, Use Case'ler
+│   ├── architecture/       # OpenAPI 3.1, ER & SQL, RBAC matrisi, State Machine, Sequence, ADR
 │   └── guides/             # Geliştirme yol haritası ve backend uygulama rehberi
-├── infra/                  # PostgreSQL Docker Compose ve ortam şablonları (sıradaki aşama)
-├── .gitattributes          # Windows/Linux/Docker satır sonu (LF/CRLF) standardı
+├── infra/                  # Deploy aşamasında doldurulacak (şu an boş yer tutucular)
+├── .gitattributes          # Satır sonu (LF/CRLF) standardı
+├── .graphifyignore         # Graphify kod grafiği hariç tutma kuralları
 └── .gitignore
 ```
 
@@ -37,29 +37,53 @@ task-management/
 
 ## Gereksinimler
 
-- **Node.js:** 20+ ve **npm** (Frontend için)
-- **Java:** **JDK 21 LTS** (Backend için — `JAVA_HOME` JDK 21'i göstermelidir)
-- **Docker Desktop:** PostgreSQL 17 ve Testcontainers çalıştırmak için
+| Araç | Sürüm | Not |
+|---|---|---|
+| Node.js + npm | 20+ | Frontend |
+| JDK | **21 LTS** | Backend. `JAVA_HOME` JDK 21'i göstermeli (Java 17 ile `UnsupportedClassVersionError` alınır). |
+| PostgreSQL | 14+ | `task_management` adında boş bir veritabanı. Tabloları Flyway oluşturur. |
+| Docker | Opsiyonel | Yalnızca Testcontainers testleri ve ileride deploy için. |
 
 ---
 
-## Yeni Geliştirici Nereden Başlamalı?
+## Hızlı Başlangıç (Yerel Geliştirme)
 
-1. **5 Dakikada Sistemi Tanı:** [docs/README.md](docs/README.md) içindeki okuma sırasını takip ederek önce `system-architecture.md`, `rbac-permission-matrix.md` ve `api-design.md` belgelerine göz at.
-2. **Frontend'i Çalıştır:** Ayrıntılar için [frontend/README.md](frontend/README.md) dosyasına bak.
-   ```bash
-   cd frontend
-   npm install
-   npm start        # http://localhost:4200
-   npm run build    # Production build doğrulaması
-   ```
-3. **Backend'i Derle ve İncele:** Ayrıntılar için [backend/README.md](backend/README.md) ve [backend/docs/README.md](backend/docs/README.md) dosyalarına bak.
-   ```bash
-   cd backend
-   ./mvnw clean test-compile    # Windows PowerShell: .\mvnw.cmd clean test-compile
-   ```
-4. **Temel Mimari Kurallar (Değişmezler):**
-   - **Kimlik doğrulama:** JWT / `localStorage` yok; DB destekli opaque `HttpOnly; SameSite=Lax` cookie session + `X-XSRF-TOKEN` CSRF kullanılır.
-   - **Tenant & Proje İzolasyonu (`AD-01`):** Workspace `OWNER`/`ADMIN` proje listesinde metadata görür; ancak aktif proje üyesi olmadan özel görev, teslim veya proje audit içeriğine erişemez.
-   - **Hata Sözleşmesi:** Tüm API ve Security (401/403) hataları RFC 9457 `application/problem+json` formatındadır (`code`, `requestId`, `errors[]`).
-   - **Görev Güvenliği:** `expectedVersion` ile optimistic locking (`409 VERSION_CONFLICT`) ve kendi teslimini inceleme yasağı (`ST-05`) zorunludur.
+**1. Veritabanı:** PostgreSQL'de (ör. DBeaver ile) `task_management` adında boş bir veritabanı oluştur.
+
+**2. Backend** (`backend/` klasöründe, PowerShell):
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot'   # kendi JDK 21 yolun
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+$env:DB_USERNAME = 'postgres'
+$env:DB_PASSWORD = 'POSTGRES_SIFREN'
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"    # http://localhost:8080
+```
+
+**3. Frontend** (`frontend/` klasöründe, ayrı bir terminalde):
+
+```bash
+npm install
+npm start        # http://localhost:4200  (/api istekleri localhost:8080'e proxy'lenir)
+```
+
+**4. Giriş yap:** [backend/docs/dev-test-accounts.md](backend/docs/dev-test-accounts.md) içindeki hesaplardan biriyle (`owner1@example.com` / `Testing12345.`) giriş yap.
+
+---
+
+## Yeni Geliştirici İçin Okuma Sırası
+
+1. [docs/README.md](docs/README.md) — Tüm dokümanların indeksi
+2. [System Architecture](docs/architecture/system-architecture.md) → [RBAC Matrisi](docs/architecture/rbac-permission-matrix.md) → [API Design](docs/architecture/api-design.md)
+3. [frontend/README.md](frontend/README.md) ve [backend/README.md](backend/README.md)
+4. [Dev Test Hesapları ve QA Senaryoları](backend/docs/dev-test-accounts.md)
+
+---
+
+## Değişmez Mimari Kurallar
+
+- **Kimlik doğrulama:** JWT veya `localStorage` yok. DB destekli opaque `HttpOnly; SameSite=Lax` cookie session + `X-XSRF-TOKEN` CSRF kullanılır.
+- **Tenant ve proje izolasyonu (`AD-01`):** Workspace `OWNER`/`ADMIN` proje listesinde metadata görür, ancak aktif proje üyesi olmadan görev, teslim veya proje audit içeriğine erişemez.
+- **Hata sözleşmesi:** Tüm API ve Security (401/403) hataları RFC 9457 `application/problem+json` formatındadır (`code`, `requestId`, `errors[]`).
+- **Görev güvenliği:** `expectedVersion` ile optimistic locking (`409 VERSION_CONFLICT`) ve kendi teslimini inceleme yasağı (`ST-05`) zorunludur.
+- **Test verisi:** `DevDataSeeder` yalnızca `dev` profilinde çalışır; production'da demo hesap oluşmaz.

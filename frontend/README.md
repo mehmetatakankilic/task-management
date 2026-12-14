@@ -1,63 +1,108 @@
-# TaskFlow — Multi-Tenant Proje ve Görev Yönetim Platformu
+# TaskFlow — Frontend (Angular 20.3)
 
-**Platform → Workspace → Project → Task** hiyerarşisine sahip, kapsam bazlı yetkilendirme (**Scoped RBAC**) ve projeye özel yapılandırılabilir iş akışı kuralları sunan modern **Angular 20.3** frontend uygulaması.
+TaskFlow platformunun **Angular 20.3** ile yazılmış tek sayfa uygulamasıdır (SPA). Mock veri kullanmaz; tüm ekranlar Spring Boot backend'inin gerçek `/api/v1` uçlarına bağlıdır.
 
-## Öne Çıkan Özellikler
-
-- **Multi-Tenant Kapsam Mimarisi:** Tek kullanıcı hesabıyla birden fazla Workspace ve projede farklı roller (`OWNER`, `ADMIN`, `MEMBER`, `PROJECT_ADMIN`, `PROJECT_MANAGER`, `TECH_LEAD`, `DEVELOPER`, `VIEWER`).
-- **Projeye Özel Yapılandırma (`ProjectSettings`):** Her proje için 17 bağımsız yetki ve iş akışı kuralı (onay zorunluluğu, teslim notu, branch/MR zorunluluğu, görev üstlenme/bırakma, teknik lider yetkileri).
-- **Kontrollü Görev Yaşam Döngüsü:** `TODO → IN_PROGRESS → IN_REVIEW → DONE` akışı, `claim / start / release / submit / approve / request-revision` komutları, `version` tabanlı optimistic locking ve kendi teslimini onaylama yasağı (`ST-05`).
-- **OpenAPI 3.1 & RFC 9457 Hazırlığı:** Same-origin `/api` dev proxy (`proxy.conf.json`), `X-XSRF-TOKEN` CSRF interceptor, `ProblemDetail` hata eşleyici ve `PageResponse<T>` sayfalama altyapısı.
-- **Tasarım Sistemi:** Minimalist kurumsal Light & Dark Mode, responsive kırılımlar (`360px / 768px / 1440px`), tüm bileşenlerde ayrı `.ts / .html / .scss` mimarisi.
+---
 
 ## Teknoloji Yığını
 
-- **Frontend:** Angular 20.3 (Standalone Components, Signals, Lazy Loading), TypeScript 5.9, SCSS, Angular CDK, Reactive Forms, RxJS, `lucide-angular`
-- **Backend:** Java 21 + Spring Boot 4.2.0 (`../backend/README.md`) + PostgreSQL 17 *(Frontend şu an mock veriyle çalışır; `/api` proxy, CSRF ve RFC 9457 interceptor'ları gerçek API entegrasyonuna hazırdır)*
+Angular 20.3 (Standalone Components, Signals, Lazy Loading) · TypeScript 5.9 · SCSS · Angular CDK · Reactive Forms · RxJS · `lucide-angular`
+
+---
 
 ## Kurulum ve Çalıştırma
 
+> Önce backend'in `http://localhost:8080` üzerinde çalışıyor olması gerekir. Bkz. [backend/README.md](../backend/README.md).
+
 ```bash
 npm install
-npm start       # http://localhost:4200 (/api istekleri proxy.conf.json ile localhost:8080'e yönlenir)
-npm run build   # Production derlemesi (dist/task-management)
+npm start        # ng serve → http://localhost:4200
+npm run build    # Production derlemesi → dist/task-management
 ```
+
+`npm start`, [proxy.conf.json](proxy.conf.json) üzerinden tüm `/api` isteklerini `http://localhost:8080` adresine yönlendirir. Bu sayede tarayıcı açısından istekler aynı origin'den gider ve cookie + CSRF sorunsuz çalışır.
+
+Giriş için test hesapları: [backend/docs/dev-test-accounts.md](../backend/docs/dev-test-accounts.md)
+
+---
 
 ## Klasör Yapısı
 
 ```text
 src/app/
 ├── core/
+│   ├── api/             # Backend uçlarını saran typed HTTP servisleri (8 servis, 69 uç)
 │   ├── guards/          # authGuard, platformGuard, workspaceGuard, projectGuard
-│   ├── http/            # CsrfService, csrfInterceptor, ApiErrorService, problemDetailInterceptor
-│   ├── models/          # OpenAPI 3.1 uyumlu domain modelleri, enum'lar, PageResponse, ProblemDetail
-│   └── services/        # AuthService, PermissionService, WorkspaceStoreService, LayoutService, ThemeService
+│   ├── http/            # csrfInterceptor, problemDetailInterceptor, CsrfService, ApiErrorService
+│   ├── models/          # OpenAPI 3.1 ile uyumlu modeller, enum'lar, PageResponse, ProblemDetail
+│   └── services/        # AuthService, ApiSyncService, WorkspaceStoreService, PermissionService, ThemeService, LayoutService
 ├── layouts/
-│   ├── auth-layout/     # Kimlik doğrulama ve davet ekranları layout'u
-│   ├── platform-layout/ # Platform operasyon kapsamı
+│   ├── auth-layout/     # Giriş, kayıt ve davet ekranları
+│   ├── platform-layout/ # Platform yöneticisi kapsamı
 │   ├── workspace-layout/# Workspace kapsamı + Workspace Switcher
 │   ├── project-layout/  # Proje kapsamı
-│   ├── components/      # Ortak Sidebar ve Navbar
-│   └── shell.scss       # Ortak uygulama kabuğu stilleri
+│   └── components/      # Ortak Sidebar ve Navbar
 ├── shared/components/   # ConfirmDialog, Pagination
-├── mocks/               # Geliştirme için çoklu Workspace/Proje örnek verileri
 └── features/
     ├── auth/            # login, register, verify-email, forgot-password, accept-invitation
-    ├── platform/        # platform-dashboard, platform-accounts (suspend/restore)
-    ├── workspace/       # create, settings (sahiplik devri, ayrılma)
+    ├── platform/        # Platform dashboard ve hesap yönetimi (suspend/restore)
+    ├── workspace/       # Workspace oluşturma ve ayarlar
     ├── dashboard/       # Workspace genel bakış
     ├── members/         # Workspace üyeleri
-    ├── invitations/     # Workspace & Proje davet yönetimi
-    ├── projects/        # projects-list, project-create, project-detail, project-members, project-settings
-    ├── tasks/           # board (Kanban), my-tasks, pages (admin-tasks, task-detail, global-my-tasks)
-    ├── reviews/         # Onay ve revizyon merkezi
-    ├── audit/           # Denetim / aktivite geçmişi
-    └── profile/         # Kullanıcı profili ve aktif üyelikler
+    ├── invitations/     # Workspace ve proje davetleri
+    ├── projects/        # Liste, oluşturma, detay, üyeler, 17 proje ayarı
+    ├── tasks/           # Kanban board, görevlerim, görev detay, yönetici görev listesi
+    ├── reviews/         # İnceleme merkezi (onay / revizyon)
+    ├── audit/           # Aktivite geçmişi
+    └── profile/         # Kullanıcı profili ve üyelikler
 ```
 
-## Mimari ve Spesifikasyon Dokümanları (`../docs/`)
+---
 
-Tüm teknik dokümanlar monorepo kökündeki [`docs/`](../docs/README.md) klasöründe yer alır:
-- **Mimari & Kontratlar:** `docs/architecture/` (`api-design.md`, `api-design/openapi.yaml`, `er-diagram.md`, `rbac-permission-matrix.md`, `state-machine-diagrams.md`, `sequence-diagrams.md`, `system-architecture.md`, `class-diagram.md`)
-- **İş Analizi:** `docs/analysis/` (`project-overview.md`, `actor-definitions.md`, `functional-requirements.md`, `non-functional-requirements.md`, `use-case-diagrams.md`, `use-case-specifications.md`, `activity-diagrams.md`)
-- **Uygulama Rehberleri:** `docs/guides/` (`development-roadmap.md`, `backend-implementation-guide.md`)
+## Veri Akışı
+
+```mermaid
+flowchart LR
+    C["Component"] --> A["core/api/*ApiService"]
+    A --> I["csrfInterceptor + problemDetailInterceptor"]
+    I --> P["/api proxy"]
+    P --> B["Spring Boot :8080"]
+    G["Route Guard"] --> S["ApiSyncService"]
+    S --> A
+    S --> W["WorkspaceStoreService (Signals)"]
+    W --> C
+```
+
+| Parça | Görevi |
+|---|---|
+| **`core/api/*ApiService`** | Her backend modülü için tek bir servis. Sadece HTTP çağrısı yapar, iş kuralı içermez. |
+| **`ApiSyncService`** | API yanıtlarını alıp `WorkspaceStoreService` içindeki signal'lara yazar (workspace, proje, görev, üye, davet, audit). |
+| **`WorkspaceStoreService`** | Ekranların okuduğu tek durum kaynağı (Signals). |
+| **Route Guard'ları** | Sayfaya girmeden önce oturumu ve yetkiyi kontrol eder, ilgili kapsamın verisini senkronize eder. |
+| **`app.config.ts`** | Uygulama açılışında `bootstrapSession()` ile mevcut oturumu yükler. |
+
+---
+
+## Güvenlik ve Hata Yönetimi
+
+- **Oturum:** Token saklanmaz. Backend'in koyduğu `HttpOnly` session cookie'si tarayıcı tarafından otomatik gönderilir.
+- **CSRF:** `csrfInterceptor`, `XSRF-TOKEN` cookie'sini okuyup her değiştirici istekte (`POST/PUT/PATCH/DELETE`) `X-XSRF-TOKEN` başlığına ekler.
+- **Hatalar:** `problemDetailInterceptor` RFC 9457 `ProblemDetail` yanıtlarını kullanıcıya gösterilecek mesaja çevirir. Açılışta oturum yokken gelen `GET /auth/session` 401 yanıtı sessizce yok sayılır.
+- **Yetki:** UI'daki buton gizleme sadece kullanıcı deneyimi içindir; asıl yetki kontrolü backend'dedir.
+
+---
+
+## Kod Kuralları
+
+- Her bileşen ayrı `.ts / .html / .scss` dosyalarından oluşur.
+- Bileşenler doğrudan `HttpClient` kullanmaz, `core/api/` servislerini çağırır.
+- Durum Signals ile tutulur. Yeni bir veri türü eklenirken önce `core/models/`, sonra `core/api/`, sonra `ApiSyncService` güncellenir.
+- Tasarım: Light/Dark tema, responsive kırılımlar `360px / 768px / 1440px`.
+
+---
+
+## İlgili Dokümanlar
+
+- [Kök README](../README.md) · [Doküman İndeksi](../docs/README.md)
+- [API Design](../docs/architecture/api-design.md) · [OpenAPI 3.1](../docs/architecture/api-design/openapi.yaml)
+- [RBAC Yetki Matrisi](../docs/architecture/rbac-permission-matrix.md)
