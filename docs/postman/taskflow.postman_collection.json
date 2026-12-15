@@ -14,7 +14,16 @@
     { "key": "taskId", "value": "" },
     { "key": "taskVersion", "value": "0" },
     { "key": "staleVersion", "value": "0" },
-    { "key": "submissionId", "value": "" }
+    { "key": "submissionId", "value": "" },
+    { "key": "selfTaskId", "value": "" },
+    { "key": "selfTaskVersion", "value": "0" },
+    { "key": "selfSubmissionId", "value": "" },
+    { "key": "secondProjectCode", "value": "" },
+    { "key": "secondProjectId", "value": "" },
+    { "key": "eligibleWsMemberId", "value": "" },
+    { "key": "externalEmail", "value": "" },
+    { "key": "projectInviteId", "value": "" },
+    { "key": "viewer1UserId", "value": "" }
   ],
   "event": [
     {
@@ -785,7 +794,11 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
-                  "pm.test('Seeded accounts visible', () => pm.expect(pm.response.json().totalElements).to.be.at.least(9));"
+                  "const json = pm.response.json();",
+                  "pm.test('Seeded accounts visible', () => pm.expect(json.totalElements).to.be.at.least(9));",
+                  "const viewer1 = json.items.find(u => u.email === 'viewer1@example.com');",
+                  "pm.test('viewer1 account found for suspend/restore test', () => pm.expect(viewer1).to.exist);",
+                  "pm.collectionVariables.set('viewer1UserId', viewer1.id);"
                 ]
               }
             }
@@ -819,10 +832,77 @@
       ]
     },
     {
-      "name": "06. Logout",
+      "name": "06. Enterprise Hardening (Roster, ST-05 Self-Review, Last Owner)",
       "item": [
         {
-          "name": "6.1 Refresh CSRF (Admin Logout)",
+          "name": "6.1 Dev1 Views ECOM Project Roster (200 OK — Bulgu 1 Fix)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Logged in as dev1', () => pm.expect(pm.response.json().user.email).to.eql('dev1@example.com'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"dev1@example.com\",\n  \"password\": \"{{devPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "6.2 Dev1 Lists ECOM Members (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Developer can view project roster (200 OK)', () => pm.response.to.have.status(200));",
+                  "pm.test('ECOM has at least 5 active members', () => pm.expect(pm.response.json().totalElements).to.be.at.least(5));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{ecomProjectId}}/members"
+          }
+        },
+        {
+          "name": "6.3 Owner1 Logs In for ST-05 & Last Owner Tests",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"owner1@example.com\",\n  \"password\": \"{{devPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "6.4 Refresh CSRF (Owner1)",
           "event": [
             {
               "listen": "test",
@@ -842,7 +922,518 @@
           }
         },
         {
-          "name": "6.2 Logout (204 No Content)",
+          "name": "6.5 Last Workspace OWNER Cannot Leave (409 INVALID_STATE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Last OWNER leave blocked (409 Conflict)', () => pm.response.to.have.status(409));",
+                  "pm.test('Error code is INVALID_STATE', () => pm.expect(pm.response.json().code).to.eql('INVALID_STATE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/leave"
+          }
+        },
+        {
+          "name": "6.6 Owner1 Enables allowAdminWork on ECOM",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('allowAdminWork is true', () => pm.expect(pm.response.json().allowAdminWork).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allowAdminWork\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{ecomProjectId}}/settings/permissions"
+          }
+        },
+        {
+          "name": "6.7 Owner1 Creates Task for ST-05 Test",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('selfTaskId', json.id);",
+                  "pm.collectionVariables.set('selfTaskVersion', String(json.version));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"ST-05 Self-Review Engeli Testi\",\n  \"description\": \"Owner kendi teslimini onaylamaya calistiginda 403 almali.\",\n  \"taskType\": \"GENERAL\",\n  \"priority\": \"LOW\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{ecomProjectId}}/tasks"
+          }
+        },
+        {
+          "name": "6.8 Owner1 Claims Own Task",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('selfTaskVersion', String(pm.response.json().version));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{selfTaskVersion}}\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{ecomProjectId}}/tasks/{{selfTaskId}}/claim"
+          }
+        },
+        {
+          "name": "6.9 Owner1 Submits Own Task",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('selfTaskVersion', String(json.task.version));",
+                  "pm.collectionVariables.set('selfSubmissionId', json.submission.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{selfTaskVersion}},\n  \"submissionNote\": \"Kendi teslimim - ST-05 testi.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{ecomProjectId}}/tasks/{{selfTaskId}}/submissions"
+          }
+        },
+        {
+          "name": "6.10 ST-05: Owner1 Cannot Approve Own Submission (403 FORBIDDEN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ST-05 blocks self-review (403 Forbidden)', () => pm.response.to.have.status(403));",
+                  "pm.test('Error code is FORBIDDEN', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{selfTaskVersion}},\n  \"feedback\": \"Kendimi onaylayamam!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{ecomProjectId}}/tasks/{{selfTaskId}}/submissions/{{selfSubmissionId}}/approve"
+          }
+        }
+      ]
+    },
+    {
+      "name": "07. 2nd Project & External Invitation Policy (3G Vakfi Model)",
+      "item": [
+        {
+          "name": "7.1 Owner1 Creates 2nd Project (Unique Code)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const rand = Math.floor(1000 + Math.random() * 8999);",
+                  "pm.collectionVariables.set('secondProjectCode', 'QA' + rand);",
+                  "pm.collectionVariables.set('externalEmail', 'ext.qa.' + rand + '@example.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('2nd Project created (201 Created)', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('secondProjectId', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{secondProjectCode}}\",\n  \"name\": \"Kurumsal 2. Proje QA\",\n  \"description\": \"Mevcut uye ekleme ve dis davet politikasi testi.\",\n  \"personalProfile\": false\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects"
+          }
+        },
+        {
+          "name": "7.2 List Eligible Workspace Members for 2nd Project",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "const dev1 = items.find(m => m.email === 'dev1@example.com') || items[0];",
+                  "pm.test('Eligible workspace member found', () => pm.expect(dev1).to.exist);",
+                  "pm.collectionVariables.set('eligibleWsMemberId', dev1.workspaceMemberId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{secondProjectId}}/eligible-workspace-members"
+          }
+        },
+        {
+          "name": "7.3 Add Existing Workspace Member Directly to 2nd Project (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Existing member added without invite (201 Created)', () => pm.response.to.have.status(201));",
+                  "pm.test('Assigned DEVELOPER role', () => pm.expect(pm.response.json().role).to.eql('DEVELOPER'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"workspaceMemberId\": \"{{eligibleWsMemberId}}\",\n  \"role\": \"DEVELOPER\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{secondProjectId}}/members"
+          }
+        },
+        {
+          "name": "7.4 External Project Invite Blocked When Policy=false (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('External invite blocked (403 Forbidden)', () => pm.response.to.have.status(403));",
+                  "pm.test('Error code is FORBIDDEN', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{externalEmail}}\",\n  \"role\": \"DEVELOPER\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{secondProjectId}}/invitations"
+          }
+        },
+        {
+          "name": "7.5 Owner1 Enables allowExternalProjectInvitations=true",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Policy enabled', () => pm.expect(pm.response.json().allowExternalProjectInvitations).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allowExternalProjectInvitations\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/settings"
+          }
+        },
+        {
+          "name": "7.6 External Project Invite Succeeds When Policy=true (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('External invite created (201 Created)', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Status is PENDING', () => pm.expect(json.status).to.eql('PENDING'));",
+                  "pm.collectionVariables.set('projectInviteId', json.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{externalEmail}}\",\n  \"role\": \"DEVELOPER\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{secondProjectId}}/invitations"
+          }
+        },
+        {
+          "name": "7.7 Cleanup: Revoke External Invite & Restore Policy=false",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invite revoked (204 No Content)', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{secondProjectId}}/invitations/{{projectInviteId}}/revoke"
+          }
+        },
+        {
+          "name": "7.8 Restore allowExternalProjectInvitations=false",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Policy restored to false', () => pm.expect(pm.response.json().allowExternalProjectInvitations).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allowExternalProjectInvitations\": false\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/settings"
+          }
+        }
+      ]
+    },
+    {
+      "name": "08. Platform Admin Suspend/Restore & Audit",
+      "item": [
+        {
+          "name": "8.1 Login as Platform Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"{{devPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "8.2 Refresh CSRF (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('xsrfToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/csrf"
+          }
+        },
+        {
+          "name": "8.3 Suspend viewer1 Account (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Status is SUSPENDED', () => pm.expect(pm.response.json().status).to.eql('SUSPENDED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Postman QA suspend testi\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/platform/accounts/{{viewer1UserId}}/suspend"
+          }
+        },
+        {
+          "name": "8.4 Suspended viewer1 Cannot Login (401 INVALID_CREDENTIALS)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Suspended account rejected (401)', () => pm.response.to.have.status(401));",
+                  "pm.test('Error code is INVALID_CREDENTIALS', () => pm.expect(pm.response.json().code).to.eql('INVALID_CREDENTIALS'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"viewer1@example.com\",\n  \"password\": \"{{devPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "8.5 Restore viewer1 Account (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Status restored to ACTIVE', () => pm.expect(pm.response.json().status).to.eql('ACTIVE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/platform/accounts/{{viewer1UserId}}/restore"
+          }
+        },
+        {
+          "name": "8.6 Read Platform Audit Log (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const actions = pm.response.json().items.map(i => i.action);",
+                  "pm.test('Contains PLATFORM_ACCOUNT_RESTORED audit entry', () => pm.expect(actions).to.include('PLATFORM_ACCOUNT_RESTORED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/platform/audit"
+          }
+        }
+      ]
+    },
+    {
+      "name": "09. Logout",
+      "item": [
+        {
+          "name": "9.1 Refresh CSRF (Admin Logout)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('xsrfToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/csrf"
+          }
+        },
+        {
+          "name": "9.2 Logout (204 No Content)",
           "event": [
             {
               "listen": "test",

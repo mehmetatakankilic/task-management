@@ -81,7 +81,7 @@ public class ProjectController {
                 request.repositoryUrl(),
                 request.defaultTargetBranch(),
                 request.initialAdminWorkspaceMemberId(),
-                request.personalProfile()
+                Boolean.TRUE.equals(request.personalProfile())
         );
         return ProjectSummaryResponse.from(created);
     }

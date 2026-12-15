@@ -30,7 +30,7 @@ public final class ProjectDtos {
             @Size(max = 2048) String repositoryUrl,
             @Size(max = 255) String defaultTargetBranch,
             UUID initialAdminWorkspaceMemberId,
-            boolean personalProfile
+            Boolean personalProfile
     ) {
     }
 

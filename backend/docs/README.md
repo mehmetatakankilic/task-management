@@ -2,7 +2,7 @@
 
 **Proje:** TaskFlow — Multi-Tenant Project & Task Management Platform
 **Teknoloji:** Java 21 LTS · Spring Boot 4.2.0 · Spring MVC · Spring Data JPA (Hibernate 7) · Spring Security · PostgreSQL · Flyway · Testcontainers
-**Güncelleme:** 15 Aralık 2026
+**Güncelleme:** 16 Aralık 2026
 
 Bu doküman `backend/` altında nelerin bittiğini ve sırada ne olduğunu özetler. Kurulum ve çalıştırma için [backend/README.md](../README.md), test hesapları için [dev-test-accounts.md](dev-test-accounts.md), otomatik test mimarisi ve çalıştırma komutları için [testing-guide.md](testing-guide.md) dosyasına bakın.
 
@@ -61,11 +61,12 @@ backend/src/main/java/com/mehmetatakankilic/taskmanagement/
 | **Görev yaşam döngüsü (`P05`)** | Tamam | Oluşturma, atama, `claim`, `start`, `release`, teknik bilgi, ilerleme notu, `expectedVersion` optimistic locking. 12 uç. |
 | **Teslim & İnceleme (`P06`)** | Tamam | Teslim snapshot'ı, inceleme kuyruğu, `approve`, `request-revision`, `ST-05` self-review engeli. 5 uç. |
 | **Audit & Platform (`P07`)** | Tamam | Kapsam bazlı audit listeleme (3 uç), hesap askıya alma/geri yükleme (4 uç). |
-| **Flyway şeması** | Tamam | `V1__initial_schema.sql`: 15 tablo, FK, CHECK ve partial unique index'ler. Yerel PostgreSQL'de doğrulandı. |
+| **Flyway şeması** | Tamam | `V1__initial_schema.sql` (15 tablo, FK, CHECK, partial unique) + `V2__single_active_workspace_owner.sql` (tek aktif OWNER kısıtı). Yerel PostgreSQL'de doğrulandı. |
 | **Frontend entegrasyonu** | Tamam | Angular tüm ekranlarda canlı `/api/v1` uçlarını kullanıyor; mock veri kaldırıldı. |
-| **Dev test verisi** | Tamam | `DevDataSeeder` (`dev` profili): 9 hesap, 2 workspace, 4 proje, 14 görev. |
+| **Dev test verisi** | Tamam | `DevDataSeeder` (`dev` profili): 9 hesap, 2 workspace, 4 proje, 14 görev (`backend/.env` + `run-dev.ps1`). |
+| **Otomatik testler** | Tamam | **52 / 52** Java unit testi (9 test sınıfı) + **100 / 100** canlı Postman QA doğrulaması (`58` istek). |
 
-**Toplam:** 69 REST ucu · 99 kaynak dosya · `mvnw clean test-compile` hatasız.
+**Toplam:** 69 REST ucu · 99 kaynak dosya · **52/52 unit test** · **100/100 Postman QA** · `mvnw clean test` hatasız.
 
 ---
 
@@ -83,6 +84,6 @@ backend/src/main/java/com/mehmetatakankilic/taskmanagement/
 ## 4. Komutlar
 
 ```powershell
-.\mvnw.cmd clean test-compile                                  # Derleme kontrolü
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"    # Çalıştırma (ortam değişkenleri için backend/README.md)
+.\run-dev.ps1                                                                   # Tek komutla dev profilinde başlatma (.env'den JAVA_HOME/DB okur)
+.\mvnw.cmd clean "-Dtest=com/mehmetatakankilic/taskmanagement/unit/*Test" test  # 52 unit testi çalıştırma (Docker gerektirmez)
 ```

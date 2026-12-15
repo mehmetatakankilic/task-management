@@ -1,90 +1,127 @@
-# TaskFlow — Genel Proje Değerlendirme ve Sonuç Raporu
+# TaskFlow — Projeyi Hiç Bilmeyen Biri İçin Adım Adım Çalışma Mantığı ve Sonuç Raporu
 
-**Tarih:** 15 Aralık 2026  
-**Son Commit:** `fc06c46` (`added test`)  
-**Genel Durum:** Çekirdek Full-Stack ürün (**Backend + Frontend + PostgreSQL/Flyway + Dev Seeder + Unit Testler + Dokümantasyon**) eksiksiz çalışır ve doğrulanmış durumdadır. Canlıya (production) geçiş için kalan adımlar **entegrasyon/E2E testleri, gerçek SMTP mail ve VPS/Docker deploy** kurulumudur.
-
----
-
-## 1. Doğrulanmış Proje Metrikleri
-
-Bu rapordaki tüm sayılar ve derleme sonuçları doğrudan kaynak kod üzerinden ölçülmüştür:
-
-| Alan | Ölçülen Değer | Doğrulama Durumu |
-|---|---|---|
-| **Backend Ana Kod (`backend/src/main/java`)** | **99** Java dosyası (`10` Controller, `10` Service, `16` Domain Enum, `15` `@Entity`, `15` `JpaRepository`) | Derleme hatasız (JDK 21) |
-| **REST API Uçları** | **69** endpoint (OpenAPI 3.1 sözleşmesinin tamamı) | Canlı API'ye bağlı |
-| **Veritabanı Şeması** | **1** Flyway migration (`V1__initial_schema.sql`, **15 tablo**, FK/CHECK/partial unique index) | Yerel PostgreSQL + `ddl-auto: validate` doğrulandı |
-| **Backend Unit Testleri** | **33 / 33** test geçti (`4` test sınıfı, `0` hata, `0` atlanan, `~3.5 sn`) | `mvnw test` **BUILD SUCCESS** |
-| **Frontend (`frontend/src/app`)** | **62** TypeScript dosyası (`33` bileşen, `8` typed API servisi, `0` mock dosya) | `npm run build` **0 hata, 0 uyarı** (`7.3 sn`, `110 kB` transfer) |
-| **Dokümantasyon** | **24** Markdown dosyası (`docs/`, `backend/docs/`, kök & alt `README.md`) | Ana rehberlerde **0 kırık link** |
-| **Kod Hijyeni** | **`0`** `// TODO` / `// FIXME` yorumu, **`0`** sabit şifre/gizli anahtar | Git çalışma ağacı temiz |
+**Tarih:** 16 Aralık 2026  
+**Durum:** Çekirdek Full-Stack ürün (**Angular + Spring Boot + PostgreSQL/Flyway + 52 Unit Test + 100 Canlı Postman Testi**) tamamen çalışır ve doğrulanmış durumdadır.
 
 ---
 
-## 2. Baştan Sona Neler Yapıldı?
+## 1. TaskFlow Nedir? (Tek Cümlede)
 
-### A. Analiz ve Mimari Sözleşmeler (`docs/`)
-- **İş Analizi (`docs/analysis/`, 7 belge):** Ürün vizyonu, aktörler, `FR`/`NFR` gereksinimleri, Use Case ve aktivite diyagramları oluşturuldu.
-- **Teknik Kontratlar (`docs/architecture/`, 7 belge + OpenAPI + SQL):** State machine, Scoped RBAC yetki matrisi (17 proje ayarı dahil), 15 tablolu ER diyagramı, sınıf/sıralama diyagramları, ADR kararları ve 69 uçluk OpenAPI 3.1 sözleşmesi hazırlandı.
-- **Rehberler (`docs/guides/`, 2 belge):** `P00`–`P07` geliştirme yol haritası ve Clean Architecture uygulama rehberi yazıldı.
-
-### B. Backend — Java 21 + Spring Boot 4.2.0 (`backend/`)
-- **Clean Architecture:** `api → application → domain ← infrastructure` + `shared` paket düzeni kuruldu; domain katmanı Spring/JPA bağımsız saf Java olarak korundu.
-- **Güvenlik ve Oturum (`P02`):**
-  - JWT / `localStorage` yerine DB destekli opaque **`HttpOnly; SameSite=Lax` cookie session** (`SessionAuthenticationFilter`) ve **`X-XSRF-TOKEN` CSRF** koruması yazıldı.
-  - `BCrypt(12)` şifre hashleme, SHA-256 token hashleme, `401/403` dahil tüm hatalarda **RFC 9457 `application/problem+json`** formatı (`GlobalExceptionHandler`, `ErrorCode`, `RequestIdFilter`).
-- **Yetkilendirme & İş Modülleri (`P03`–`P07`):**
-  - `AuthorizationService`: Varsayılan ret ilkesi, yetkisiz tenant/proje kaynaklarında `404` (bilgi sızıntısı engeli), **`AD-01`** gizli proje izolasyonu, rol verme sınırları ve **17 proje ayarı** değerlendirmesi.
-  - Workspace, Project, Invitation (kilitli e-posta doğrulaması + dış davet politikası), Task yaşam döngüsü (`claim`, `start`, `release`, teknik bilgi, ilerleme notu, `expectedVersion` optimistic locking), Review (`ST-05` kendi teslimini onaylama engeli), Audit ve Platform hesap yönetimi (`suspend`/`restore`) uçlarının tamamı kodlandı.
-- **Veritabanı & Dev Seeder:**
-  - Flyway `V1__initial_schema.sql` ile 15 tablo ve tüm kısıtlar kuruldu, Hibernate `ddl-auto: validate` ile doğrulandı.
-  - Yalnızca `@Profile("dev")` altında çalışan idempotent `DevDataSeeder` eklendi (**9 `@example.com` test hesabı**, **2 workspace**, **4 proje**, **14 görev**; ortak şifre: `Testing12345.`).
-
-### C. Frontend — Angular 20.3 (`frontend/`)
-- Tüm **mock veriler silindi** (`mocks/` kaldırıldı); tüm ekranlar `core/api/` altındaki **8 typed API servisi** ve `ApiSyncService` üzerinden canlı `/api/v1` uçlarına bağlandı.
-- Same-origin `/api` proxy (`proxy.conf.json`), canlı cookie'den okuyan `csrfInterceptor`, oturum açılışında sessiz `401` yöneten `problemDetailInterceptor` ve `provideAppInitializer` oturum başlatıcı kuruldu.
-- İki sütunlu kurumsal `/login` ekranı, şifre göster/gizle, canlı şifre kuralı doğrulaması, şifre sıfırlama kodu akışı ve davet token'ından gelen **kilitli (`readonly`) e-posta** kayıt/giriş akışı tamamlandı.
-- Light/Dark tema, responsive tasarım (`360px / 768px / 1440px`) ve `0` workspace durumu için güvenli yönlendirme/sidebar eklendi.
-
-### D. Otomatik Testler — Aşama 1 (`backend/src/test/`)
-- **33/33 Unit Test** (JUnit 5 + Mockito + AssertJ, Docker/DB gerektirmeden çalışır):
-  - `AuthorizationServiceTest` (**12 test**): `RB-01`, tenant izolasyonu (`404` vs `403`), `AD-01`, 17 proje ayarı, rol verme sınırları.
-  - `InvitationServiceTest` (**7 test**): Kilitli e-posta doğrulaması, farklı e-posta engeli, süre dolumu, `allowExternalProjectInvitations`.
-  - `ReviewServiceTest` (**7 test**): `reviewRequired` vs `AUTO_COMPLETED`, zorunlu alan doğrulaması, `ST-05` self-review engeli, onay/revizyon.
-  - `TaskServiceTest` (**7 test**): `409 VERSION_CONFLICT`, `claim`/`start`/`release`, `GENERAL` görev kısıtı, MR URL şema kontrolü.
-
-### E. Dokümantasyon ve Repo Hijyeni
-- Kök `README.md`, `frontend/README.md`, `backend/README.md`, `backend/docs/README.md`, `docs/README.md` güncel gerçek duruma göre yenilendi.
-- Yeni geliştirici ve QA süreçleri için `backend/docs/dev-test-accounts.md` (JSON/NoSQL hesap görünümü + 6 QA senaryosu) ve `backend/docs/testing-guide.md` eklendi.
-- `.gitattributes` (LF/CRLF uyumu), `.graphifyignore` ve `.gitignore` düzenlendi.
+TaskFlow, birden fazla kurumun/şirketin (**Workspace**) kendi içinde projeler açıp görevlerini (`TODO → IN_PROGRESS → IN_REVIEW → DONE`) sıkı yetki ve gizlilik kurallarıyla yönettiği, **Jira / Linear benzeri** tam yığın (Full-Stack) proje ve görev yönetim platformudur.
 
 ---
 
-## 3. Tespit Edilen Eksikler ve Dikkat Edilmesi Gerekenler
+## 2. Sistem Nasıl Çalışır? (Adım Adım Büyük Resim)
 
-Proje şu an **yerel geliştirme ve manuel/unit test** için hazır, ancak **production (canlı yayın)** için şu 5 başlık henüz tamamlanmadı:
+```mermaid
+flowchart LR
+    U["Kullanıcı (Tarayıcı)"] --> F["Angular 20.3 Frontend (:4200)"]
+    F -->|"/api proxy + HttpOnly Cookie + X-XSRF-TOKEN"| B["Spring Boot 4.2 Backend (:8080)"]
+    B --> S["Security & RBAC (AuthorizationService)"]
+    S --> A["İş Kuralları (10 Service)"]
+    A --> D["PostgreSQL (15 Tablo, Flyway V1 & V2)"]
+```
 
-| # | Eksik / Risk | Mevcut Durum | Etki |
-|---|---|---|---|
-| **1** | **Integration Testler (`MockMvc` + `Testcontainers`)** | `TestcontainersConfiguration.java` hazır ama `AuthAndCsrfIT`, `TenantIsolationIT`, `TaskReviewLifecycleIT` henüz yazılmadı. | HTTP katmanı, CSRF filtresi ve gerçek PostgreSQL kısıtları otomatik regresyon testine bağlı değil. |
-| **2** | **CI/CD ve Kod Kapsamı** | `.github/workflows/` ve `JaCoCo` eklentisi yok. | Her `git push`'ta otomatik test ve build koşmuyor. |
-| **3** | **Gerçek E-posta Gönderimi** | `LoggingAuthMailAdapter` ve `LoggingInvitationMailAdapter` token'ları sadece konsola yazıyor. | Canlı ortamda doğrulama, şifre sıfırlama ve davet mailleri gerçek kullanıcılara ulaşmaz. |
-| **4** | **Deploy & Altyapı (`infra/`)** | `infra/compose.yml` ve `infra/.env.example` 0 byte boş yer tutucu; `Dockerfile` ve Caddy/Nginx reverse proxy yok. | VPS üzerinde konteynerize kurulum ve otomatik HTTPS + PostgreSQL yedekleme henüz kurulmadı. |
-| **5** | **Frontend Otomatik Testleri** | Angular tarafında birim testi veya Playwright E2E testi yok. | Arayüz değişikliklerinde manuel kontrol gerekiyor. |
+Bir kullanıcı ekranda bir butona bastığında arka planda tam olarak şu 5 adım gerçekleşir:
+
+1. **Tarayıcı → Angular (`frontend/`):** Kullanıcı örneğin *"Görevi Üstlen"* butonuna basar. Angular `core/api/` servisi üzerinden `/api/v1/...` adresine istek atar.
+2. **Güvenlik Kapısı (`SessionAuthenticationFilter` + CSRF):**
+   - Tarayıcı, giriş sırasında backend'in koyduğu **`HttpOnly` oturum çerezini (cookie)** otomatik gönderir (JWT veya `localStorage` kullanılmaz — XSS saldırılarına karşı güvenli).
+   - Angular'daki `csrfInterceptor`, `XSRF-TOKEN` çerezini okuyup isteğin başlığına `X-XSRF-TOKEN` olarak ekler.
+   - Backend çerezin SHA-256 özetini `user_sessions` tablosunda kontrol eder ve kullanıcının `ACTIVE` (askıya alınmamış) olduğunu doğrular.
+3. **Yetki ve Gizlilik Motoru (`AuthorizationService`):**
+   - *"Bu kullanıcı bu kurumun üyesi mi? Bu projenin üyesi mi? Rolü ve projenin 17 ayarından ilgili kural buna izin veriyor mu?"* diye bakar.
+   - Yetkisiz bir dış kullanıcı özel bir kaynağa erişmeye çalışırsa **bilgi sızdırmamak için `404 Not Found`**, bilinen proje içinde yetkisi yetmeyen bir işlem yaparsa **`403 Forbidden`** döner.
+4. **İş Kuralı ve Çakışma Koruması (`Service` + `@Version`):**
+   - Görev işlemlerinde `expectedVersion` kontrol edilir (Optimistic Locking). İki kişi aynı milisaniyede aynı görevi üstlenmeye basarsa **sadece ilk gelen `200 OK`**, ikinci gelen **`409 VERSION_CONFLICT`** alır; görev asla iki kişiye birden atanmaz.
+5. **Veritabanı + Denetim Kaydı (`PostgreSQL` + `activity_logs`):**
+   - Değişiklik PostgreSQL'e atomik (`@Transactional`) olarak kaydedilir ve aynı işlem içinde `activity_logs` tablosuna kimin ne yaptığı yazılır. Hata olursa tümü geri alınır ve istemciye standart **RFC 9457 `application/problem+json`** formatında hata döner.
 
 ---
 
-## 4. Canlıya Geçiş İçin Önerilen Sıralı Yol Haritası
+## 3. Gerçek Hayattan Örnekle Hiyerarşi ve Roller
 
-1. **Aşama 1 — Manuel QA Turu (Şimdi):** `backend/docs/dev-test-accounts.md` içindeki 6 senaryoyu (Alpha vs Beta, `AD-01`, `Claim → Submit → Approve/Revision`, `ST-05`, kilitli e-posta daveti) tarayıcıda tamamlayıp olası UI/UX pürüzlerini kapatmak.
-2. **Aşama 2 — Backend Integration Testleri:** Docker açıkken `Testcontainers` + `MockMvc` ile 3 kritik entegrasyon testi (`AuthAndCsrfIT`, `TenantIsolationIT`, `TaskReviewLifecycleIT`) yazmak.
-3. **Aşama 3 — CI/CD & JaCoCo:** `pom.xml`'e `jacoco-maven-plugin` ve `.github/workflows/ci.yml` ekleyerek her push'ta backend test + frontend build doğrulaması yapmak.
-4. **Aşama 4 — SMTP E-posta Adapter'ı:** Geliştirmede **Mailpit**, canlıda gerçek SMTP sağlayıcısı (ör. Resend / Brevo / Postmark) bağlamak.
-5. **Aşama 5 — VPS Deploy & Yedekleme:** `backend` ve `frontend` için `Dockerfile`, `infra/compose.yml` (PostgreSQL + Backend + Angular/Caddy otomatik HTTPS) ve günlük `pg_dump` yedekleme cron'u kurmak.
+Sistemi anlamak için **3G Vakfı** ve altındaki **Climate Together** projesini düşünelim:
+
+```text
+Platform (Sistem Geneli)
+└── System Admin (PLATFORM_ADMIN) → Sadece hesap askıya alma / geri yükleme yapar; kurumların projelerine GİREMEZ (RB-01).
+
+Kurum / Workspace: 3G Vakfı
+├── Meltem Hoca  → Workspace OWNER  (Kurumun tek sahibi; sahiplik devredilebilir)
+├── İlker Hoca   → Workspace ADMIN  (Kurum yöneticisi; proje açar, üye ekler/davet eder)
+└── Ekip         → Workspace MEMBER (Kurum üyesi)
+    │
+    ├── Proje 1: Climate Together
+    │   ├── Meltem Hoca  → PROJECT_ADMIN  (Proje yöneticisi)
+    │   ├── İlker Hoca   → PROJECT_ADMIN  (Aynı projede birden fazla yönetici olabilir)
+    │   ├── Atakan       → TECH_LEAD      (Hem çalışabilir hem ekip teslimlerini onaylayabilir)
+    │   └── Enes, Sude, Nisa, Bünyamin... → DEVELOPER (Bug/görev açar, üstlenir, teslim eder)
+    │
+    └── Proje 2: Yeni Proje (Gizlilik — AD-01 Kuralı)
+        ├── Meltem Hoca vakıfta ZATEN olan kişileri (ör. Atakan, Sude) davetsiz tek tıkla ekler.
+        ├── Eklenmeyen diğer ekip arkadaşları 2. projenin varlığını bile görmez (404).
+        ├── İlker Hoca 2. projeye eklenmezse sadece adını görür, görevlerine giremez (404).
+        └── Vakıfta OLMAYAN dış biri davet edilecekse:
+            • Varsayılan (allowExternalProjectInvitations=false): Önce vakfa davet edilir.
+            • Açık (allowExternalProjectInvitations=true): Doğrudan 2. projeye davet edilir;
+              kabul edince otomatik vakıf MEMBER + 2. proje DEVELOPER olur, 1. projeyi göremez!
+```
 
 ---
 
-## 5. Kısa Özet
+## 4. Bir Görevin Baştan Sona Yaşam Döngüsü
 
-TaskFlow artık bir taslak veya prototip değil; **temiz mimarili, güvenlik kuralları (`HttpOnly` cookie, CSRF, RFC 9457, `AD-01`, `ST-05`, optimistic locking) koda ve testlere işlenmiş, dokümantasyonu güncel** bir full-stack yazılım projesi. Bundan sonraki aşamalar yeni özellik eklemekten ziyade **kalite güvencesi (Integration/CI) ve canlıya alma (SMTP + VPS Deploy)** adımlarıdır.
+1. **`TODO` (Yapılacak):** Yönetici veya (`allowDeveloperCreateTask=true` ise) bir Developer hata/görev açar.
+2. **`IN_PROGRESS` (Üzerinde Çalışılıyor):**
+   - Bir Developer boş göreve **Üstlen (`claim`)** der (veya kendisine atanmış görevi **Başlat (`start`)** der).
+   - Yazılım göreviyse (`SOFTWARE`) **branch** ve **Merge Request URL** bilgilerini günceller, **ilerleme notu** ekler.
+   - İsterse görevi **Bırak (`release`)** diyerek `TODO`'ya geri alabilir.
+3. **`IN_REVIEW` (İncelemede):**
+   - Developer teslim notuyla **Teslim Et (`submit`)** der.
+   - *(Proje ayarında `reviewRequired=false` ise inceleme beklemeden doğrudan `DONE` olur.)*
+   - **`ST-05` Kuralı:** Kimse kendi teslim ettiği görevi kendisi onaylayamaz (`403 FORBIDDEN`).
+4. **Revizyon veya Onay (`DONE`):**
+   - **Revizyon İste:** Yönetici/Tech Lead geri bildirim yazar → görev `IN_PROGRESS`'e döner → Developer düzeltip 2. denemeyi (`attemptNumber: 2`) gönderir.
+   - **Onayla:** Görev `DONE` olur ve tamamlanma zamanı kaydedilir.
+
+---
+
+## 5. Projeyi Bilgisayarında 3 Komutla Nasıl Çalıştırırsın?
+
+1. **Veritabanı:** Yerel PostgreSQL'de (ör. DBeaver ile) `task_management` adında boş bir veritabanı oluştur.
+2. **Backend:** `backend/.env` dosyasına kendi PostgreSQL şifreni yaz ve proje kökünden çalıştır:
+   ```powershell
+   .\backend\run-dev.ps1
+   ```
+   *(Açılışta Flyway `V1` ve `V2` şemasını otomatik kurar, Hibernate tabloları doğrular ve `DevDataSeeder` 9 adet `@example.com` test hesabını şifre `Testing12345.` ile ekler.)*
+3. **Frontend:** Ayrı bir terminalde:
+   ```powershell
+   cd frontend
+   npm start        # http://localhost:4200
+   ```
+
+---
+
+## 6. Doğrulanmış Sonuçlar ve Test Skoru (152 / 152 Yeşil)
+
+| Alan | Ölçülen & Doğrulanan Sonuç |
+|---|---|
+| **Backend Kod Tabanı** | **99** Java dosyası · **10** Controller · **69** REST ucu · **15** `@Entity` / `15` `JpaRepository` · Flyway **`V1` + `V2`** |
+| **Backend Unit Testleri** | **52 / 52 PASS** (`9` test sınıfı — tüm iş/sorgu servisleri kapsandı, `mvnw clean test` hatasız) |
+| **Canlı Postman QA Paketi** | **100 / 100 PASS** (`9` klasör, `58` istek, `0` hata, ortalama `100 ms` — gerçek PostgreSQL üzerinde doğrulandı) |
+| **Frontend (`Angular 20.3`)** | **62** TypeScript dosyası · **33** bileşen · **8** typed API servisi · **0** mock · `npm run build` **0 hata / 0 uyarı** |
+| **Güvenlik & Sağlamlaştırma** | `AD-01` gizlilik, `ST-05` self-review engeli, `409 VERSION_CONFLICT`, `IN_REVIEW` görevli üye çıkarma engeli, çıkarılan üyenin `TODO` görevlerini otomatik boşa düşürme, son `PROJECT_ADMIN` `FOR UPDATE` kilidi, DB seviyesinde tek aktif `OWNER` kısıtı (`V2`) |
+| **Dokümantasyon & Hijyen** | **25+** Markdown dosyası · **0** kırık link · **0** `// TODO` / `// FIXME` · **0** sabit şifre (`backend/.env` gitignored) |
+
+---
+
+## 7. Canlıya (Production) Almak İçin Kalan Adımlar
+
+Çekirdek yazılım ve test doğrulaması tamamlandı. Ürünü gerçek kullanıcıların önüne açmak için yalnızca şu **3 altyapı adımı** kaldı:
+
+1. **Gerçek E-posta Gönderimi (SMTP / Mailpit):** Şu an doğrulama, şifre sıfırlama ve davet token'ları backend terminaline yazılıyor; `spring-boot-starter-mail` ile gerçek posta kutusuna (yerelde Mailpit, canlıda SMTP/Resend/Brevo) bağlanacak.
+2. **GitHub Actions CI (`.github/workflows/ci.yml`):** Her `git push`'ta 52 backend testi + Angular build otomatik çalışacak.
+3. **VPS Deploy & Yedekleme:** Sunucu üzerinde `Dockerfile` + `infra/compose.yml` + Caddy/Nginx (otomatik HTTPS) + günlük PostgreSQL `pg_dump` yedeklemesi kurulacak.
+
+*(v2 için planlanan ek özellikler: GitHub/GitLab webhook ile PR/Issue senkronizasyonu, proje oluştururken tek tıkla "Çevik / Kurumsal / Kişisel" hazır ayar profilleri, Playwright E2E testleri.)*

@@ -11,7 +11,8 @@ Bu doküman, TaskFlow backend'inde kurulan otomatik test altyapısını, mevcut 
 | **JUnit 5 (Jupiter)** | Test senaryoları, `@Nested` gruplama, `@DisplayName` | Aktif |
 | **Mockito** | Repository ve bağımlılıkların izole taklidi (`@ExtendWith(MockitoExtension.class)`) | Aktif |
 | **AssertJ** | Okunaklı ve akıcı doğrulamalar (`assertThat`, `assertThatThrownBy`) | Aktif |
-| **MockMvc + Testcontainers** | Gerçek PostgreSQL + Flyway + Spring Security filtresi üzerinde uçtan uca API testleri | Aşama 2 (Altyapı `pom.xml` ve `TestcontainersConfiguration.java` içinde hazır) |
+| **Postman Collection Runner** | Gerçek PostgreSQL üzerinde uçtan uca 58 istek / 100 assertion (`docs/postman/taskflow.postman_collection.json`) | **Aktif (100/100 PASS)** |
+| **MockMvc + Testcontainers** | CI içinde Docker PostgreSQL üzerinde otomatik entegrasyon testleri | Aşama 2 (Altyapı `pom.xml` ve `TestcontainersConfiguration.java` içinde hazır) |
 | **JaCoCo + GitHub Actions** | Kod kapsamı (coverage) ölçümü ve her push'ta otomatik test | Aşama 3 |
 
 ---
@@ -22,11 +23,16 @@ Bu doküman, TaskFlow backend'inde kurulan otomatik test altyapısını, mevcut 
 backend/src/test/java/com/mehmetatakankilic/taskmanagement/
 ├── TestcontainersConfiguration.java       # @ServiceConnection ile postgres:17-alpine container tanımı
 ├── TaskManagementApplicationTests.java    # Spring context yükleme duman testi (Docker gerektirir)
-└── unit/                                  # Docker ve veritabanı gerektirmeyen hızlı unit testler
+└── unit/                                  # Docker ve veritabanı gerektirmeyen hızlı unit testler (52 test)
+    ├── AuditQueryServiceTest.java         # 3 test  — PLATFORM, WORKSPACE, PROJECT audit kapsam izolasyonu
     ├── AuthorizationServiceTest.java      # 12 test — Scoped RBAC, AD-01, RB-01, 17 toggle, rol sınırları
+    ├── AuthServiceTest.java               # 5 test  — Anti-enumeration kayıt, verify, SUSPENDED engeli, reset oturum iptali
     ├── InvitationServiceTest.java         # 7 test  — Kilitli e-posta, süre dolumu, dış davet politikası
+    ├── PlatformServiceTest.java           # 3 test  — Kendini askıya alma engeli, oturum iptali, geri yükleme
+    ├── ProjectServiceTest.java            # 4 test  — Üye listesi erişimi, IN_REVIEW koruma, TODO boşa düşürme, FOR UPDATE kilidi
     ├── ReviewServiceTest.java             # 7 test  — ST-05 self-review engeli, teslim politikaları, onay/revizyon
-    └── TaskServiceTest.java               # 7 test  — expectedVersion 409 conflict, claim/start/release, teknik alanlar
+    ├── TaskServiceTest.java               # 7 test  — expectedVersion 409 conflict, claim/start/release, teknik alanlar
+    └── WorkspaceServiceTest.java          # 4 test  — Workspace kurulumu, transferOwnership flush sırası, son OWNER engeli
 ```
 
 ---
@@ -52,7 +58,7 @@ $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
 
 ---
 
-## 4. Aşama 1 — Unit Test Envanteri (33 / 33 Yeşil)
+## 4. Aşama 1 — Unit Test Envanteri (52 / 52 Yeşil)
 
 Tüm testler **AAA (Arrange → Act → Assert)** yapısıyla ve sabit `Clock.fixed(...)` kullanılarak deterministik yazılmıştır.
 
@@ -86,7 +92,8 @@ Tüm testler **AAA (Arrange → Act → Assert)** yapısıyla ve sabit `Clock.fi
 
 | Faz | Kapsam | Durum |
 |---|---|---|
-| **Aşama 1 — Unit Testler** | `AuthorizationService`, `InvitationService`, `ReviewService`, `TaskService` (33 test) | **Tamamlandı** |
-| **Aşama 2 — Integration Testler** | `MockMvc` + `Testcontainers` (`postgres:17-alpine`) + Flyway `V1` ile Cookie Session, CSRF `403/200`, `AD-01` ve uçtan uca görev/inceleme akışı | Sıradaki |
+| **Aşama 1 — Unit Testler** | Tüm 9 iş/sorgu servisi (**52 / 52 PASS**) | **Tamamlandı** |
+| **Aşama 1.5 — Postman QA Paketi** | [taskflow.postman_collection.json](../../docs/postman/taskflow.postman_collection.json) (58 istek, **100 / 100 PASS**) | **Tamamlandı** |
+| **Aşama 2 — Testcontainers IT** | `MockMvc` + `Testcontainers` (`postgres:17-alpine`) + Flyway `V1` & `V2` | Sıradaki |
 | **Aşama 3 — Coverage & CI** | `JaCoCo` raporu + `.github/workflows/ci.yml` (her push'ta otomatik backend test + Angular build) | Planlandı |
 | **Aşama 4 — E2E** | Playwright ile kritik 3 kullanıcı akışı (Login → Proje/Görev → Review) | Deploy öncesi |
