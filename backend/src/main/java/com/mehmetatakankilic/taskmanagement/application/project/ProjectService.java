@@ -19,6 +19,7 @@ import com.mehmetatakankilic.taskmanagement.infrastructure.persistence.project.P
 import com.mehmetatakankilic.taskmanagement.infrastructure.persistence.project.ProjectRepository;
 import com.mehmetatakankilic.taskmanagement.infrastructure.persistence.project.ProjectSettingsEntity;
 import com.mehmetatakankilic.taskmanagement.infrastructure.persistence.project.ProjectSettingsRepository;
+import com.mehmetatakankilic.taskmanagement.infrastructure.persistence.task.TaskEntity;
 import com.mehmetatakankilic.taskmanagement.infrastructure.persistence.task.TaskRepository;
 import com.mehmetatakankilic.taskmanagement.infrastructure.persistence.workspace.WorkspaceMemberEntity;
 import com.mehmetatakankilic.taskmanagement.infrastructure.persistence.workspace.WorkspaceMemberRepository;
@@ -379,7 +380,7 @@ public class ProjectService {
             UUID projectId,
             Pageable pageable
     ) {
-        authorizationService.requireProjectPermission(actor, workspaceId, projectId, Permission.PROJECT_MEMBER_ADD);
+        authorizationService.requireProjectMembersView(actor, workspaceId, projectId);
         return loadActiveMembersPage(workspaceId, projectId, pageable, false, null);
     }
 
@@ -501,6 +502,8 @@ public class ProjectService {
         ProjectAccess access = authorizationService.requireProjectPermission(
                 actor, workspaceId, projectId, Permission.PROJECT_MEMBER_ROLE_UPDATE
         );
+        projectRepository.findByIdAndWorkspaceIdForUpdate(projectId, workspaceId)
+                .orElseThrow(() -> ApiException.notFound("Project not found."));
 
         ProjectMemberEntity target = projectMemberRepository
                 .findByIdAndWorkspaceIdAndProjectId(projectMemberId, workspaceId, projectId)
@@ -562,6 +565,8 @@ public class ProjectService {
         ProjectAccess access = authorizationService.requireProjectPermission(
                 actor, workspaceId, projectId, Permission.PROJECT_MEMBER_REMOVE
         );
+        projectRepository.findByIdAndWorkspaceIdForUpdate(projectId, workspaceId)
+                .orElseThrow(() -> ApiException.notFound("Project not found."));
 
         ProjectMemberEntity target = projectMemberRepository
                 .findByIdAndWorkspaceIdAndProjectId(projectMemberId, workspaceId, projectId)
@@ -584,6 +589,8 @@ public class ProjectService {
     @Transactional
     public void leaveProject(AuthenticatedUser actor, UUID workspaceId, UUID projectId) {
         ProjectAccess access = authorizationService.requireProjectContentAccess(actor, workspaceId, projectId);
+        projectRepository.findByIdAndWorkspaceIdForUpdate(projectId, workspaceId)
+                .orElseThrow(() -> ApiException.notFound("Project not found."));
         softRemoveProjectMember(access.projectMember(), actor.userId(), "PROJECT_MEMBER_LEFT");
     }
 
@@ -596,18 +603,30 @@ public class ProjectService {
                 throw ApiException.conflict(ErrorCode.INVALID_STATE, "The last active PROJECT_ADMIN cannot be removed.");
             }
         }
-        boolean hasOpenTasks = taskRepository.existsByAssigneeMemberIdAndStatusIn(
-                target.getId(), List.of(TaskStatus.IN_PROGRESS)
+        boolean hasActiveWork = taskRepository.existsByAssigneeMemberIdAndStatusIn(
+                target.getId(), List.of(TaskStatus.IN_PROGRESS, TaskStatus.IN_REVIEW)
         );
-        if (hasOpenTasks) {
+        if (hasActiveWork) {
             throw ApiException.conflict(
                     ErrorCode.INVALID_STATE,
-                    "Member has IN_PROGRESS tasks. Release or reassign them first."
+                    "Member has IN_PROGRESS or IN_REVIEW tasks. Complete, review, or release them first."
             );
         }
 
+        Instant now = clock.instant();
+        List<TaskEntity> assignedTodoTasks = taskRepository.findByAssigneeMemberIdAndStatus(
+                target.getId(), TaskStatus.TODO
+        );
+        if (!assignedTodoTasks.isEmpty()) {
+            for (TaskEntity todo : assignedTodoTasks) {
+                todo.setAssigneeMemberId(null);
+                todo.setUpdatedAt(now);
+            }
+            taskRepository.saveAll(assignedTodoTasks);
+        }
+
         target.setStatus(ProjectMemberStatus.REMOVED);
-        target.setRemovedAt(clock.instant());
+        target.setRemovedAt(now);
         projectMemberRepository.save(target);
 
         auditService.recordProject(

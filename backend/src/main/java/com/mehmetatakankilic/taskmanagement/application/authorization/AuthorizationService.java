@@ -130,6 +130,43 @@ public class AuthorizationService {
         return access;
     }
 
+    /**
+     * Allows reading the project member roster for any active project member
+     * as well as workspace OWNER/ADMIN (management scope), while hiding private
+     * projects from non-member workspace MEMBERs with 404.
+     */
+    public ProjectAccess requireProjectMembersView(
+            AuthenticatedUser actor,
+            UUID workspaceId,
+            UUID projectId
+    ) {
+        WorkspaceAccess wsAccess = requireWorkspaceMember(actor, workspaceId);
+
+        ProjectEntity project = projectRepository.findByIdAndWorkspaceId(projectId, workspaceId)
+                .orElseThrow(() -> ApiException.notFound("Project not found."));
+
+        ProjectSettingsEntity settings = projectSettingsRepository
+                .findByProjectIdAndWorkspaceId(projectId, workspaceId)
+                .orElseThrow(() -> ApiException.notFound("Project settings not found."));
+
+        ProjectMemberEntity projectMember = projectMemberRepository
+                .findByProjectIdAndWorkspaceMemberIdAndStatus(
+                        projectId,
+                        wsAccess.member().getId(),
+                        ProjectMemberStatus.ACTIVE
+                )
+                .orElse(null);
+
+        boolean wsAdminScope = wsAccess.member().getRole() == WorkspaceRole.OWNER
+                || wsAccess.member().getRole() == WorkspaceRole.ADMIN;
+
+        if (!wsAdminScope && projectMember == null) {
+            throw ApiException.notFound("Project not found.");
+        }
+
+        return new ProjectAccess(wsAccess.workspace(), wsAccess.member(), project, settings, projectMember);
+    }
+
     private ProjectAccess requireProjectManagementPermission(
             AuthenticatedUser actor,
             UUID workspaceId,

@@ -14,6 +14,7 @@ import com.mehmetatakankilic.taskmanagement.infrastructure.persistence.identity.
 import com.mehmetatakankilic.taskmanagement.infrastructure.persistence.identity.UserRepository;
 import com.mehmetatakankilic.taskmanagement.infrastructure.persistence.project.ProjectMemberEntity;
 import com.mehmetatakankilic.taskmanagement.infrastructure.persistence.project.ProjectMemberRepository;
+import com.mehmetatakankilic.taskmanagement.infrastructure.persistence.task.TaskEntity;
 import com.mehmetatakankilic.taskmanagement.infrastructure.persistence.task.TaskRepository;
 import com.mehmetatakankilic.taskmanagement.infrastructure.persistence.workspace.WorkspaceEntity;
 import com.mehmetatakankilic.taskmanagement.infrastructure.persistence.workspace.WorkspaceMemberEntity;
@@ -272,8 +273,10 @@ public class WorkspaceService {
 
         WorkspaceMemberEntity currentOwner = access.member();
         currentOwner.setRole(WorkspaceRole.ADMIN);
+        workspaceMemberRepository.saveAndFlush(currentOwner);
+
         target.setRole(WorkspaceRole.OWNER);
-        workspaceMemberRepository.saveAll(List.of(currentOwner, target));
+        workspaceMemberRepository.save(target);
 
         auditService.recordWorkspace(
                 workspaceId,
@@ -352,19 +355,29 @@ public class WorkspaceService {
                     );
                 }
             }
-            boolean hasOpenTasks = taskRepository.existsByAssigneeMemberIdAndStatusIn(
-                    pm.getId(), List.of(TaskStatus.IN_PROGRESS)
+            boolean hasActiveWork = taskRepository.existsByAssigneeMemberIdAndStatusIn(
+                    pm.getId(), List.of(TaskStatus.IN_PROGRESS, TaskStatus.IN_REVIEW)
             );
-            if (hasOpenTasks) {
+            if (hasActiveWork) {
                 throw ApiException.conflict(
                         ErrorCode.INVALID_STATE,
-                        "Member has IN_PROGRESS tasks. Release or reassign them before removing membership."
+                        "Member has IN_PROGRESS or IN_REVIEW tasks. Complete, review, or release them before removing membership."
                 );
             }
         }
 
         Instant now = clock.instant();
         for (ProjectMemberEntity pm : activeProjectMemberships) {
+            List<TaskEntity> assignedTodoTasks = taskRepository.findByAssigneeMemberIdAndStatus(
+                    pm.getId(), TaskStatus.TODO
+            );
+            if (!assignedTodoTasks.isEmpty()) {
+                for (TaskEntity todo : assignedTodoTasks) {
+                    todo.setAssigneeMemberId(null);
+                    todo.setUpdatedAt(now);
+                }
+                taskRepository.saveAll(assignedTodoTasks);
+            }
             pm.setStatus(ProjectMemberStatus.REMOVED);
             pm.setRemovedAt(now);
         }

@@ -6,6 +6,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -29,4 +30,6 @@ public interface TaskRepository extends JpaRepository<TaskEntity, UUID> {
     Page<TaskEntity> findByAssigneeMemberIdIn(Collection<UUID> assigneeMemberIds, Pageable pageable);
 
     boolean existsByAssigneeMemberIdAndStatusIn(UUID assigneeMemberId, Collection<TaskStatus> statuses);
+
+    List<TaskEntity> findByAssigneeMemberIdAndStatus(UUID assigneeMemberId, TaskStatus status);
 }

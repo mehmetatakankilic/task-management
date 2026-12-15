@@ -1,0 +1,866 @@
+{
+  "info": {
+    "name": "TaskFlow — Full Automated QA & Security Suite",
+    "description": "Tüm kritik TaskFlow akışlarını tek tıkla doğrulayan tam kapsamlı Postman koleksiyonu: Cookie+CSRF, Multi-Tenant izolasyon, AD-01, Developer bug açma -> diğer Developer claim (IN_PROGRESS), 409 VERSION_CONFLICT (aynı görevi iki kişinin alma engeli), Revision -> Resubmit -> Approve döngüsü, VIEWER 403 ve PLATFORM_ADMIN RB-01 izolasyonu.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "devPassword", "value": "Testing12345." },
+    { "key": "xsrfToken", "value": "" },
+    { "key": "workspaceId", "value": "" },
+    { "key": "ecomProjectId", "value": "" },
+    { "key": "mobProjectId", "value": "" },
+    { "key": "taskId", "value": "" },
+    { "key": "taskVersion", "value": "0" },
+    { "key": "staleVersion", "value": "0" },
+    { "key": "submissionId", "value": "" }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const method = pm.request.method.toUpperCase();",
+          "const cookieToken = pm.cookies.get('XSRF-TOKEN');",
+          "if (cookieToken) {",
+          "    pm.collectionVariables.set('xsrfToken', cookieToken);",
+          "}",
+          "if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {",
+          "    const token = pm.collectionVariables.get('xsrfToken');",
+          "    if (token) {",
+          "        pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token });",
+          "    }",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const cookieToken = pm.cookies.get('XSRF-TOKEN');",
+          "if (cookieToken) {",
+          "    pm.collectionVariables.set('xsrfToken', cookieToken);",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Auth & CSRF",
+      "item": [
+        {
+          "name": "1.1 GET CSRF Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('CSRF token returned', () => pm.expect(json.token).to.be.a('string').and.not.empty);",
+                  "pm.collectionVariables.set('xsrfToken', json.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/csrf"
+          }
+        },
+        {
+          "name": "1.2 Login as Owner1 (Alpha Software)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Logged in as owner1@example.com', () => pm.expect(pm.response.json().user.email).to.eql('owner1@example.com'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"owner1@example.com\",\n  \"password\": \"{{devPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "1.3 Get Current Session",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Session user matches owner1', () => pm.expect(pm.response.json().user.email).to.eql('owner1@example.com'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/session"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Multi-Tenant & AD-01 Isolation",
+      "item": [
+        {
+          "name": "2.1 List Workspaces (Alpha only, Beta hidden)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const alpha = json.items.find(w => w.name === 'Alpha Software') || json.items[0];",
+                  "pm.test('Alpha Software found', () => pm.expect(alpha).to.exist);",
+                  "pm.test('Beta Technology NOT visible to owner1', () => pm.expect(json.items.find(w => w.name === 'Beta Technology')).to.be.undefined);",
+                  "pm.collectionVariables.set('workspaceId', alpha.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/workspaces"
+          }
+        },
+        {
+          "name": "2.2 List Projects (Save ECOM & MOB IDs)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "const ecom = json.items.find(p => p.code === 'ECOM');",
+                  "const mob = json.items.find(p => p.code === 'MOB');",
+                  "pm.test('ECOM project found', () => pm.expect(ecom).to.exist);",
+                  "pm.test('MOB metadata visible to Alpha Owner', () => pm.expect(mob).to.exist);",
+                  "pm.collectionVariables.set('ecomProjectId', ecom.id);",
+                  "pm.collectionVariables.set('mobProjectId', mob.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects"
+          }
+        },
+        {
+          "name": "2.3 AD-01: Owner1 Cannot Access MOB Tasks (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('AD-01 returns 404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('RFC 9457 code is RESOURCE_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('RESOURCE_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{mobProjectId}}/tasks"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Dev Bug Flow & Concurrency (409 Race Check)",
+      "item": [
+        {
+          "name": "3.1 Owner1 Enables allowDeveloperCreateTask on ECOM",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('allowDeveloperCreateTask is true', () => pm.expect(pm.response.json().allowDeveloperCreateTask).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allowDeveloperCreateTask\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{ecomProjectId}}/settings/permissions"
+          }
+        },
+        {
+          "name": "3.2 Switch User: Login as Dev1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Logged in as dev1@example.com', () => pm.expect(pm.response.json().user.email).to.eql('dev1@example.com'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"dev1@example.com\",\n  \"password\": \"{{devPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "3.3 Refresh CSRF (Dev1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('xsrfToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/csrf"
+          }
+        },
+        {
+          "name": "3.4 Dev1 Creates Bug Task (201 Created)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Bug starts in TODO', () => pm.expect(json.status).to.eql('TODO'));",
+                  "pm.collectionVariables.set('taskId', json.id);",
+                  "pm.collectionVariables.set('taskVersion', String(json.version));",
+                  "pm.collectionVariables.set('staleVersion', String(json.version));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Sepet toplam tutar yuvarlama hatasi (Dev1 Bug)\",\n  \"description\": \"Indirim uygulandiginda kurus yuvarlamasi 1 kurus sapma yapiyor.\",\n  \"taskType\": \"SOFTWARE\",\n  \"priority\": \"HIGH\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{ecomProjectId}}/tasks"
+          }
+        },
+        {
+          "name": "3.5 Switch User: Login as Dev2 (Other Developer)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Logged in as dev2@example.com', () => pm.expect(pm.response.json().user.email).to.eql('dev2@example.com'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"dev2@example.com\",\n  \"password\": \"{{devPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "3.6 Refresh CSRF (Dev2)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('xsrfToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/csrf"
+          }
+        },
+        {
+          "name": "3.7 Dev2 Claims Dev1's Bug -> IN_PROGRESS",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Task moved to IN_PROGRESS', () => pm.expect(json.status).to.eql('IN_PROGRESS'));",
+                  "pm.collectionVariables.set('taskVersion', String(json.version));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{taskVersion}}\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{ecomProjectId}}/tasks/{{taskId}}/claim"
+          }
+        },
+        {
+          "name": "3.8 Concurrency Check: Stale Version Claim Rejected (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Stale claim returns 409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Error code is VERSION_CONFLICT', () => pm.expect(pm.response.json().code).to.eql('VERSION_CONFLICT'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{staleVersion}}\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{ecomProjectId}}/tasks/{{taskId}}/claim"
+          }
+        },
+        {
+          "name": "3.9 Dev2 Updates Technical Info",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('taskVersion', String(pm.response.json().version));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{taskVersion}},\n  \"sourceBranch\": \"fix/cart-rounding\",\n  \"targetBranch\": \"main\",\n  \"mergeRequestUrl\": \"https://github.com/alpha-software/ecommerce-platform/pull/1001\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{ecomProjectId}}/tasks/{{taskId}}/technical-info"
+          }
+        },
+        {
+          "name": "3.10 Dev2 Adds Progress Note",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('taskVersion', String(pm.response.json().task.version));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{taskVersion}},\n  \"body\": \"BigDecimal HALF_UP yuvarlama eklendi.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{ecomProjectId}}/tasks/{{taskId}}/progress-notes"
+          }
+        },
+        {
+          "name": "3.11 Dev2 Submits Attempt #1 (IN_REVIEW)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Task is IN_REVIEW', () => pm.expect(json.task.status).to.eql('IN_REVIEW'));",
+                  "pm.test('Attempt number is 1', () => pm.expect(json.submission.attemptNumber).to.eql(1));",
+                  "pm.collectionVariables.set('taskVersion', String(json.task.version));",
+                  "pm.collectionVariables.set('submissionId', json.submission.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{taskVersion}},\n  \"submissionNote\": \"Ilk teslim - yuvarlama duzeltmesi.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{ecomProjectId}}/tasks/{{taskId}}/submissions"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Review Loop (Revision -> Resubmit -> Approve)",
+      "item": [
+        {
+          "name": "4.1 Switch User: Login as PM1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Logged in as pm1@example.com', () => pm.expect(pm.response.json().user.email).to.eql('pm1@example.com'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"pm1@example.com\",\n  \"password\": \"{{devPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "4.2 Refresh CSRF (PM1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('xsrfToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/csrf"
+          }
+        },
+        {
+          "name": "4.3 PM1 Requests Revision (-> IN_PROGRESS)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Task returned to IN_PROGRESS', () => pm.expect(json.task.status).to.eql('IN_PROGRESS'));",
+                  "pm.test('Submission marked REVISION_REQUESTED', () => pm.expect(json.submission.status).to.eql('REVISION_REQUESTED'));",
+                  "pm.collectionVariables.set('taskVersion', String(json.task.version));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{taskVersion}},\n  \"feedback\": \"Negatif indirim sinir testi de ekleyelim.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{ecomProjectId}}/tasks/{{taskId}}/submissions/{{submissionId}}/request-revision"
+          }
+        },
+        {
+          "name": "4.4 Dev2 Logs Back In",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"dev2@example.com\",\n  \"password\": \"{{devPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "4.5 Refresh CSRF (Dev2 Resubmit)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('xsrfToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/csrf"
+          }
+        },
+        {
+          "name": "4.6 Dev2 Resubmits Attempt #2 (IN_REVIEW)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Attempt number is 2', () => pm.expect(json.submission.attemptNumber).to.eql(2));",
+                  "pm.collectionVariables.set('taskVersion', String(json.task.version));",
+                  "pm.collectionVariables.set('submissionId', json.submission.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{taskVersion}},\n  \"submissionNote\": \"Negatif indirim testi eklendi, tekrar teslim.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{ecomProjectId}}/tasks/{{taskId}}/submissions"
+          }
+        },
+        {
+          "name": "4.7 PM1 Logs Back In",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"pm1@example.com\",\n  \"password\": \"{{devPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "4.8 Refresh CSRF (PM1 Approve)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('xsrfToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/csrf"
+          }
+        },
+        {
+          "name": "4.9 PM1 Approves Attempt #2 (-> DONE)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Task completed (DONE)', () => pm.expect(json.task.status).to.eql('DONE'));",
+                  "pm.test('Submission APPROVED', () => pm.expect(json.submission.status).to.eql('APPROVED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{taskVersion}},\n  \"feedback\": \"Harika, onaylandi.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{ecomProjectId}}/tasks/{{taskId}}/submissions/{{submissionId}}/approve"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Negative Security (VIEWER 403 & RB-01 Admin)",
+      "item": [
+        {
+          "name": "5.1 Login as Viewer1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"viewer1@example.com\",\n  \"password\": \"{{devPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "5.2 Refresh CSRF (Viewer1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('xsrfToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/csrf"
+          }
+        },
+        {
+          "name": "5.3 Viewer1 Cannot Create Task (403 FORBIDDEN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('VIEWER receives 403 Forbidden', () => pm.response.to.have.status(403));",
+                  "pm.test('Error code is FORBIDDEN', () => pm.expect(pm.response.json().code).to.eql('FORBIDDEN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Yetkisiz Gorev\",\n  \"description\": \"Viewer bunu olusturamamali\",\n  \"taskType\": \"GENERAL\",\n  \"priority\": \"LOW\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}/projects/{{ecomProjectId}}/tasks"
+          }
+        },
+        {
+          "name": "5.4 Login as Platform Admin (admin@example.com)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Platform role is PLATFORM_ADMIN', () => pm.expect(pm.response.json().user.platformRole).to.eql('PLATFORM_ADMIN'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"{{devPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "5.5 Platform Admin Lists Accounts (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Seeded accounts visible', () => pm.expect(pm.response.json().totalElements).to.be.at.least(9));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/platform/accounts"
+          }
+        },
+        {
+          "name": "5.6 RB-01: Platform Admin Cannot Access Alpha Workspace (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('RB-01 returns 404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('Error code is RESOURCE_NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('RESOURCE_NOT_FOUND'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/workspaces/{{workspaceId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06. Logout",
+      "item": [
+        {
+          "name": "6.1 Refresh CSRF (Admin Logout)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('xsrfToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/csrf"
+          }
+        },
+        {
+          "name": "6.2 Logout (204 No Content)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204 No Content', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/logout"
+          }
+        }
+      ]
+    }
+  ]
+}
